@@ -17,6 +17,7 @@ def command(context: Context) -> Command:
     """Return the ``doctor`` command."""
 
     def run(invocation: Invocation) -> None:
+        """Run every check and fail if any failed."""
         checks = run_checks(context)
         table = Table("Check", "Result", "Detail")
         for check in checks:

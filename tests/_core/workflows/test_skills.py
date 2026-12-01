@@ -132,7 +132,7 @@ def test_status_sync_and_validate(
     assert "No skills" in capsys.readouterr().err
     (root / ".agents/skills/bad").mkdir(parents=True)
     _ = (root / ".agents/skills/bad/SKILL.md").write_text("---\nname: wrong\n---\nx\n")
-    _ = (root / ".agents/skills/fine").mkdir()
+    (root / ".agents/skills/fine").mkdir()
     _ = (root / ".agents/skills/fine/SKILL.md").write_text(
         "---\nname: fine\ndescription: d\nextra: 1\n---\nx\n"
     )
@@ -222,7 +222,10 @@ def cli(fetcher: FakeGitHub) -> Cli:
 
 
 def _sources(root: Path) -> dict[str, object]:
-    return tomllib.loads((root / "graftkit.toml").read_text())["skills"].get("sources", {})
+    sources: dict[str, object] = tomllib.loads((root / "graftkit.toml").read_text())["skills"].get(
+        "sources", {}
+    )
+    return sources
 
 
 def _installed(root: Path) -> list[str]:
@@ -329,7 +332,9 @@ def test_add_remove_and_local_skills_survive(
     assert _installed(root) == ["beta", "git-commit", "graftkit", "mine"]
 
     assert cli.run(root, "skills", "add", "acme", "alpha") == 0
-    assert "exclude" not in _sources(root)["shared"]  # pyright: ignore[reportOperatorIssue]
+    shared = _sources(root)["shared"]
+    assert isinstance(shared, dict)
+    assert "exclude" not in shared
 
     assert cli.run(root, "skills", "add", "acme", "--all") == 0
     assert _sources(root)["acme"] == {"version": "v1", "skills": ["*"]}

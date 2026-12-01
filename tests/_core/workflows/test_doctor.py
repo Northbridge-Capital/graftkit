@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -22,7 +24,7 @@ def tools(monkeypatch: pytest.MonkeyPatch) -> Callable[[Callable[[str], str | No
     monkeypatch.setattr(doctor_workflow, "check_github", lambda: logged_in)
 
     def use(which: Callable[[str], str | None]) -> None:
-        monkeypatch.setattr(doctor_workflow.shutil, "which", which)
+        monkeypatch.setattr(shutil, "which", which)
 
     use(lambda name: sys.executable)
     return use
@@ -75,20 +77,20 @@ def test_gh_check(monkeypatch: pytest.MonkeyPatch) -> None:
     import subprocess
 
     check = doctor_workflow.check_github
-    monkeypatch.setattr(doctor_workflow.shutil, "which", lambda name: None)
+    monkeypatch.setattr(shutil, "which", lambda name: None)
     assert not check().ok
-    monkeypatch.setattr(doctor_workflow.shutil, "which", lambda name: "/bin/gh")
+    monkeypatch.setattr(shutil, "which", lambda name: "/bin/gh")
 
     def status(code: int) -> Callable[..., subprocess.CompletedProcess[str]]:
         return lambda *a, **k: subprocess.CompletedProcess([], code, stdout="", stderr="")
 
-    monkeypatch.setattr(doctor_workflow.subprocess, "run", status(0))
+    monkeypatch.setattr(subprocess, "run", status(0))
     assert check().detail == "logged in"
-    monkeypatch.setattr(doctor_workflow.subprocess, "run", status(1))
+    monkeypatch.setattr(subprocess, "run", status(1))
     assert "gh auth login" in check().detail
 
     def broken(*args: object, **kwargs: object) -> None:
         raise OSError("no")
 
-    monkeypatch.setattr(doctor_workflow.subprocess, "run", broken)
+    monkeypatch.setattr(subprocess, "run", broken)
     assert "does not run" in check().detail

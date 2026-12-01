@@ -1,9 +1,4 @@
-"""Opening pull requests, through git and the GitHub CLI.
-
-``promote`` proposes a change to the content repository and ``update --pr`` proposes the
-update of the current one. Both go through a ``Publisher``; ``GhPublisher`` uses ``git`` and
-``gh``, so authentication is ``gh``'s, as everywhere else. Tests use a fake.
-"""
+"""Opening pull requests through git and the GitHub CLI, for ``promote`` and ``update --pr``."""
 
 from __future__ import annotations
 

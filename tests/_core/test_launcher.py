@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -34,7 +35,7 @@ def _all_tools(name: str) -> str:
 
 @pytest.fixture
 def tools(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(launcher.shutil, "which", _all_tools)
+    monkeypatch.setattr(shutil, "which", _all_tools)
 
 
 def test_outside_a_root_runs_the_global_commands(
@@ -113,7 +114,7 @@ def test_missing_uv_is_reported(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(graftkit_root('[cli]\ncore = "9.9.9"\n'))
-    monkeypatch.setattr(launcher.shutil, "which", lambda name: None)
+    monkeypatch.setattr(shutil, "which", lambda name: None)
     assert main(["describe"], Recorder()) == 1
     assert "install uv" in capsys.readouterr().err
 
@@ -144,7 +145,7 @@ def test_run_delegated_interrupted(monkeypatch: pytest.MonkeyPatch) -> None:
     def interrupt(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(launcher.subprocess, "run", interrupt)
+    monkeypatch.setattr(subprocess, "run", interrupt)
     assert launcher.run_delegated(["anything"], {}) == 130
 
 

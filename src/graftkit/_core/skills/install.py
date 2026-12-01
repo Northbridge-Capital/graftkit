@@ -1,9 +1,6 @@
 """Putting resolved skills on disk, and checking what is on disk against the lock.
 
-Ownership rules: only skills a lock entry owns are ever
-rewritten or deleted; a folder the lock does not own is a local skill and is never touched;
-a managed skill edited by hand is not overwritten without ``force``. Every check runs before
-anything is written.
+Only skills the lock owns are rewritten or deleted, and every check runs before any write.
 """
 
 from __future__ import annotations

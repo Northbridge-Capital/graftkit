@@ -21,6 +21,7 @@ def command(repo: Repo) -> Command:
     """
 
     def run(invocation: Invocation) -> None:
+        """Print the greeting."""
         invocation.console.print(greeting(invocation.answers["name"], repo.root.name))
 
     return Command(

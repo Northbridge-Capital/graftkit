@@ -140,8 +140,8 @@ Requires [uv](https://docs.astral.sh/uv/) and [just](https://github.com/casey/ju
 
 ```bash
 just sync   # install dependencies
-just lint   # ruff, ruff format, basedpyright
-just test   # pytest with coverage
+just lint   # ruff, ruff format, mypy (strict)
+just test   # pytest in parallel, with the coverage gate
 ```
 
 ## License

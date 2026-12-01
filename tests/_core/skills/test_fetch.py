@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import shutil
 import subprocess
 import tarfile
 from collections.abc import Sequence
@@ -62,8 +63,8 @@ def gh(monkeypatch: pytest.MonkeyPatch) -> FakeGh:
             "repos/o/none/releases/latest": (0, b"\n", b""),
         }
     )
-    monkeypatch.setattr(fetch.shutil, "which", lambda name: "/usr/bin/gh")
-    monkeypatch.setattr(fetch.subprocess, "run", fake)
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/gh")
+    monkeypatch.setattr(subprocess, "run", fake)
     return fake
 
 
@@ -134,15 +135,15 @@ def test_an_answer_that_is_not_a_commit_is_refused() -> None:
 
 
 def test_gh_missing_or_broken(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(fetch.shutil, "which", lambda name: None)
+    monkeypatch.setattr(shutil, "which", lambda name: None)
     with pytest.raises(CliError, match="Install the GitHub CLI"):
         _ = GitHubCLI().resolve("o/r", "v1")
-    monkeypatch.setattr(fetch.shutil, "which", lambda name: "/usr/bin/gh")
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/gh")
 
     def broken(*args: object, **kwargs: object) -> None:
         raise OSError("exec format error")
 
-    monkeypatch.setattr(fetch.subprocess, "run", broken)
+    monkeypatch.setattr(subprocess, "run", broken)
     with pytest.raises(CliError, match="did not run"):
         _ = GitHubCLI().resolve("o/r", "v1")
 

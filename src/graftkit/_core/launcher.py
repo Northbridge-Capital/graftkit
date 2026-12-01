@@ -1,9 +1,6 @@
 """The ``graftkit`` entry point: find the root, run the core version it pins.
 
-A repository with an extension pins the core as a dependency, so its commands run inside
-its own environment through ``uv run``. A repository without one pins an exact core version,
-run from PyPI through ``uvx``. When this process already is the pinned core, or was started by the
-launcher (``GRAFTKIT_DELEGATED``), it runs the command itself; it never delegates twice.
+A core pin runs through ``uvx``, an extension through ``uv run``; a delegated run never delegates.
 """
 
 from __future__ import annotations

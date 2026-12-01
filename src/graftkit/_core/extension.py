@@ -1,13 +1,6 @@
 """Extensions: the commands a repository adds to the shared core.
 
-A repository publishes one ``Extension`` as an entry point of its own package::
-
-    [project.entry-points."graftkit.extensions"]
-    acme-tools = "acme_tools.graftkit:EXTENSION"
-
-and names it in ``graftkit.toml`` (``[cli] extension = "acme-tools"``). The standard layout
-puts one command per module in a ``commands`` package, which ``Extension.from_package``
-collects; ``graftkit extension new`` scaffolds it.
+An ``Extension`` is an entry point in the ``graftkit.extensions`` group, named in ``[cli]``.
 """
 
 from __future__ import annotations
@@ -17,7 +10,6 @@ import pkgutil
 from collections.abc import Callable
 from importlib.metadata import EntryPoint, entry_points
 from types import ModuleType
-from typing import cast
 
 from cli_interview_kit import CliError, Command
 from pydantic import Field, ValidationError
@@ -85,6 +77,7 @@ class Extension(FrozenModel):
         """
 
         def commands(repo: Repo) -> tuple[Command, ...]:
+            """Build one command per command module, in name order."""
             return tuple(factory(repo) for _, factory in command_modules(package))
 
         return cls(name=name, commands=commands, package=package)
@@ -97,12 +90,26 @@ def command_modules(package: str) -> list[tuple[str, CommandFactory]]:
     for info in sorted(pkgutil.iter_modules(imported.__path__), key=lambda info: info.name):
         if info.name.startswith("_"):
             continue
-        module = _import(f"{package}.{info.name}")
-        factory: object = getattr(module, "command", None)
-        if not callable(factory):
-            raise CliError(f"`{package}.{info.name}` defines no `command(repo)` function.")
-        found.append((info.name, cast("CommandFactory", factory)))
+        found.append((info.name, _factory(f"{package}.{info.name}")))
     return found
+
+
+def _factory(module_name: str) -> CommandFactory:
+    """Return a module's ``command(repo)``, checking at run time that it builds a Command."""
+    function: object = getattr(_import(module_name), "command", None)
+    if not callable(function):
+        raise CliError(f"`{module_name}` defines no `command(repo)` function.")
+
+    def factory(repo: Repo) -> Command:
+        """Build the module's command for a root."""
+        command = function(repo)
+        if not isinstance(command, Command):
+            raise CliError(
+                f"`{module_name}.command` returned {type(command).__name__}, not a Command."
+            )
+        return command
+
+    return factory
 
 
 def _import(module: str) -> ModuleType:

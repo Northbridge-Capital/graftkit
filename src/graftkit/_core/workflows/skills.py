@@ -1,9 +1,6 @@
 """The skills workflow: everything ``graftkit skills`` does, returned as reports.
 
-``SkillsWorkflow`` reads a root's ``[skills]`` table and lock and carries out one operation per
-method. It never prints: each method returns a report the command renders. User errors are
-``CliError``; problems a report describes (drift, strays, invalid local skills) are listed in
-its ``problems`` for the command to turn into the exit status after rendering everything.
+It never prints: each method returns a report, whose ``problems`` set the exit status.
 """
 
 from __future__ import annotations
@@ -234,6 +231,7 @@ class SkillsWorkflow:
             return UpdateReport(moves=(), sync=None)
 
         def change(sources: TomlTable) -> None:
+            """Set each target source's version."""
             for name, _, tag in moves:
                 child_table(sources, name)["version"] = tag
 
@@ -242,6 +240,7 @@ class SkillsWorkflow:
         reports: list[SyncReport] = []
 
         def apply() -> None:
+            """Edit the sources and sync, failing if the update does not apply."""
             reports.append(self._edit_and_sync(change))
 
         described = ", ".join(f"{name} {old} -> {new}" for name, old, new in moves)
@@ -439,6 +438,7 @@ class SkillsWorkflow:
         )
 
         def change(sources: TomlTable) -> None:
+            """Pin the shared source and add the bundles and skills."""
             table = child_table(sources, SHARED)
             table["version"] = version
             set_names(table, "bundles", names(table, "bundles") + bundles)
@@ -474,6 +474,7 @@ class SkillsWorkflow:
         version = version or self.github.latest_release(vendor.repository)
 
         def change(sources: TomlTable) -> None:
+            """Pin the vendor and add its skills."""
             table = child_table(sources, source)
             table["version"] = version
             current = names(table, "skills")
@@ -499,6 +500,7 @@ def _removal(
     """Return the edit that removes skills and bundles, excluding bundled skills exactly."""
 
     def change(sources: TomlTable) -> None:
+        """Remove the skills and bundles from the source."""
         excluded: list[str] = []
         unknown: list[str] = []
         if source == SHARED:

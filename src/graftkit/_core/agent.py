@@ -1,10 +1,6 @@
 """The agent policy: whether an AI agent may run a command itself, or hands it to the user.
 
-A command declares its policy as an annotation, ``annotations={"graftkit.agent": "run"}``. A
-command without one is ``hand-off``: an agent shows the user the command instead of running it,
-so a new command is safe until someone decides otherwise. ``describe --json`` reports every
-command's policy, and the generated skill tells agents. The conformance check rejects any other
-value, and any other ``graftkit.*`` annotation, so a typo cannot silently mean ``hand-off``.
+A command declares ``annotations={"graftkit.agent": "run"}``; without it, it is ``hand-off``.
 """
 
 from __future__ import annotations

@@ -80,6 +80,6 @@ def _root_checks(context: Context) -> list[Check]:
         return [*checks, Check(name="extension", ok=False, detail=problems)]
     detail = f"{context.extension.name}, {len(context.commands)} command(s)"
     checks.append(Check(name="extension", ok=True, detail=detail))
-    problems = check_extension(context.extension, context.repo)
-    detail = "; ".join(problems) if problems else "follows the command standard"
-    return [*checks, Check(name="conformance", ok=not problems, detail=detail)]
+    violations = check_extension(context.extension, context.repo)
+    detail = "; ".join(violations) if violations else "follows the command standard"
+    return [*checks, Check(name="conformance", ok=not violations, detail=detail)]

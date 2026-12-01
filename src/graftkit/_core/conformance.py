@@ -1,16 +1,6 @@
 """The standard every command follows, core and extensions alike, checked mechanically.
 
-Rules:
-
-* Names are lowercase words joined by single hyphens; top-level names avoid the core's.
-* Help texts (commands, options, questions) are one sentence: they start with a capital
-  letter or a backtick, end with a period, and fit in 80 characters.
-* ``graftkit.*`` annotations are known ones with valid values (see ``graftkit._core.agent``).
-* In an extension built with ``Extension.from_package``, each module defines exactly one
-  top-level command named after it (``deploy_bundle.py`` -> ``deploy-bundle``).
-
-``graftkit doctor`` reports violations, and every extension's test suite runs
-``assert_conformant`` (``graftkit.testing``), so the standard holds as code changes.
+The rules are in ``docs/extending.md``; ``doctor`` and ``assert_conformant`` report violations.
 """
 
 from __future__ import annotations

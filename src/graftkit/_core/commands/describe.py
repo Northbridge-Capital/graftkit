@@ -20,6 +20,7 @@ def command(context: Context, catalog: Catalog) -> Command:
     """Return the ``describe`` command."""
 
     def run(invocation: Invocation) -> None:
+        """Print the commands as a table, or as JSON with ``--json``."""
         document = describe(context, catalog())
         if invocation.options["json"]:
             _ = sys.stdout.write(json.dumps(document.model_dump(mode="json"), indent=2) + "\n")
