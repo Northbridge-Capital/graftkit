@@ -13,16 +13,40 @@ just lint   # ruff, ruff format, basedpyright
 just test   # pytest with coverage
 ```
 
-CI runs the same checks on every pull request (the aggregate `ci-required` job passes only when all
-of them do, and is the single check meant for branch protection): lint and types, the documentation build, the tests on Linux, macOS and
-Windows across the supported Python range, the tests against the **lowest** dependency versions that
-`pyproject.toml` allows, and a build check (`twine check`, clean-environment import).
+CI runs the same checks on every pull request (the aggregate `ci-required` job passes only when
+all of them do, and is the single check meant for branch protection): lint and types, the
+documentation build, the tests on Linux, macOS and Windows with Python 3.11 and 3.14, the tests
+against the **lowest** dependency versions that `pyproject.toml` allows, and a build check
+(`twine check`, clean-environment import).
+
+### Testing
+
+- **GitHub is faked.** `graftkit.testing.FakeGitHub` holds releases in memory; pass it as
+  `run(..., github=...)`. `tests/fake_sources.py` builds content and vendor releases, and
+  `OfflineFetcher` fails a test that should not go online. The real `gh` and `git` calls are
+  tested in `tests/test_fetch.py` and `tests/test_publish.py` against a fake `gh` and a local
+  repository.
+- **Run commands the way the CLI does:** `graftkit.testing.run` (or the launcher's `run_here`),
+  never a hand-built app, so a test exercises the same path a user does.
+- **Every test runs isolated:** the `graftkit_root` fixture keeps the developer's root, user
+  config, settings variables and cache out.
+
+### The agent documents
+
+`tests/snapshots/` pins the two documents agents read: `describe --json` and the generated
+`graftkit` skill. When a change to either is intended, regenerate them with
+`UPDATE_SNAPSHOTS=1 uv run pytest tests/test_agent_documents.py`, review the diff, and raise
+`DESCRIBE_FORMAT_VERSION` if a field of `describe --json` changed meaning or was removed.
 
 ## Where things are
 
-- `src/`: the package.
-- `tests/`: unit tests, including the docstring and API-reference checks.
-- `docs/`: the Sphinx documentation; `docs/api.rst` lists the public API.
+- [docs/requirements.md](docs/requirements.md): what the project must do and the conditions it
+  works under, each requirement with the test that verifies it. A change that alters a
+  requirement updates it in the same pull request.
+- [docs/design.md](docs/design.md): how it works, the module map, decisions, and where to
+  extend.
+- `src/`: the package; `tests/`: the tests, including the docstring and API-reference checks;
+  `docs/`: the Sphinx documentation, with `docs/api.rst` listing the public API.
 
 ## Design rules
 
@@ -141,8 +165,9 @@ built-in exceptions, and that public classes list exactly their fields and prope
 
 The API reference is generated with [Sphinx](https://www.sphinx-doc.org/) from the docstrings
 and type annotations: `numpydoc` renders the NumPy-style sections in the `pydata-sphinx-theme`.
-The README, the changelog and this guide are included as pages; add your own to the `toctree`
-in `docs/index.md`. The site is published to GitHub Pages on every push to `main`.
+The README, the guides, `docs/requirements.md`, `docs/design.md`, the changelog and this guide
+are included as pages (the `toctree` in `docs/index.md`). The site is published to GitHub Pages
+on every push to `main`.
 
 - **Preview** with `just docs` (live reload). `just docs-build` builds it the way CI does:
   warnings are errors.
@@ -165,7 +190,7 @@ in `docs/index.md`. The site is published to GitHub Pages on every push to `main
 
 ## Releasing
 
-Releases are tags on `main`; consumers pin a tag. Tags matching `v*` are protected: they
+Releases are tags on `main`, published to PyPI. Tags matching `v*` are protected: they
 cannot be moved or deleted except by organisation admins, so check before you tag, and never
 reuse a version.
 
