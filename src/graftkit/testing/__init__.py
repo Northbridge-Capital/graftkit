@@ -1,15 +1,6 @@
-r"""Test helpers for extensions and for the core: part of the public API.
+"""Test helpers for extensions and for the core: part of the public API.
 
-Use them directly, or through the pytest plugin this package registers (fixtures
-``graftkit_root``, ``graftkit_run`` and ``fake_github``)::
-
-    def test_hello(graftkit_root, graftkit_run):
-        root = graftkit_root('[cli]\nextension = "acme"\n')
-        result = graftkit_run(root, "hello", "--yes")
-        assert result.code == 0
-
-    def test_conformance(graftkit_root):
-        assert_conformant(EXTENSION, graftkit_root('[cli]\nextension = "acme"\n'))
+Also available as pytest fixtures: ``graftkit_root``, ``graftkit_run`` and ``fake_github``.
 """
 
 from __future__ import annotations
@@ -102,9 +93,8 @@ def run(
     root
         The root, or None to run outside any repository.
     extension
-        An extension to use as the root's, instead of loading it from its entry point:
-        lets an extension test its commands before its package is installed. Ignored outside
-        a root. A broken one is reported as the CLI reports any broken extension.
+        An extension to use as the root's instead of its entry point, so an extension tests its
+        commands before its package is installed. Ignored outside a root.
     github
         Read access to GitHub, e.g. a ``FakeGitHub``; default the real ``gh``.
     publisher
@@ -148,6 +138,15 @@ def assert_conformant(extension: Extension, root: Path) -> None:
 
 class FakeGitHub:
     """An in-memory ``Fetcher``: publish releases, then let the skills commands read them.
+
+    Attributes
+    ----------
+    tags
+        Each repository's tags and the commits they point to.
+    commits
+        Each published commit's files by path.
+    latest
+        Each repository's latest release tag.
 
     Methods
     -------

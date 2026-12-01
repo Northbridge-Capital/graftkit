@@ -1,10 +1,6 @@
 """Read-only access to the repositories skills come from, through the GitHub CLI.
 
-Three questions are asked of a repository: the latest release tag, the commit a tag points to,
-and the files under some folders at a commit. ``GitHubCLI`` answers them with ``gh api``, so
-authentication is whatever ``gh`` uses: ``gh auth login`` on a workstation, ``GH_TOKEN`` in CI.
-The tool never reads or stores a token itself. Tests answer from memory
-(``graftkit.testing.FakeGitHub``).
+Authentication is whatever ``gh`` uses; the tool never reads or stores a token itself.
 """
 
 from __future__ import annotations

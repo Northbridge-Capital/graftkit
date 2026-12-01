@@ -1,16 +1,12 @@
-"""Turning a root's ``[skills.sources]`` into the exact skills it should hold.
+"""Turning a root's ``[skills.sources]`` into the exact skills it should hold, writing nothing.
 
-Resolution asks the fetcher for the pinned content release and vendor releases and returns
-every wanted skill's files, the vendors' licence files, and the lock that records them. It
-writes nothing. Bundled vendor skills are checked against the content release's
-``vendors.lock``: a moved tag or changed content fails here, before anything is written.
+Bundled vendor skills must match the content release's ``vendors.lock``, or resolution fails.
 """
 
 from __future__ import annotations
 
 import difflib
 from collections.abc import Iterable
-from typing import cast
 
 from cli_interview_kit import CliError
 from pydantic import Field
@@ -60,8 +56,8 @@ def resolve(
     locked: dict[str, LockedSource] = {}
     shared, bundled = _shared_selection(source, catalog)
     for name in sorted(shared):
-        files = catalog.shared[name]
-        wanted[name] = Wanted(source=SHARED, files=files, hash=content_hash(files))
+        shared_files = catalog.shared[name]
+        wanted[name] = Wanted(source=SHARED, files=shared_files, hash=content_hash(shared_files))
     locked[SHARED] = LockedSource(
         repository=catalog.repository,
         tag=catalog.tag,
@@ -138,8 +134,7 @@ def _vendor(
     if direct is not None:
         tag, pinned_by = direct.version, "repo"
     else:
-        # parse_catalog has checked that every vendor a bundle uses has a version.
-        tag, pinned_by = cast("str", vendor.version), f"{SHARED}@{catalog.tag}"
+        tag, pinned_by = catalog.bundled_version(name), f"{SHARED}@{catalog.tag}"
     commit = fetcher.resolve(vendor.repository, tag)
     upstream = fetcher.files(vendor.repository, commit, ("", vendor.skills_path))
     available = upstream_skills(upstream, vendor.skills_path)

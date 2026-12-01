@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
+from typing import TypedDict
 
 from cli_interview_kit import Command
 
@@ -108,6 +109,17 @@ def skill_hash(release: Mapping[str, bytes], name: str) -> str:
             if path.startswith(prefix)
         }
     )
+
+
+class ReleaseOptions(TypedDict, total=False):
+    """The keyword arguments of ``content_release``, for tests that vary one of them."""
+
+    shared: Iterable[str]
+    bundles: str
+    vendors: str | None
+    reviewed: Mapping[str, object] | None
+    requires_core: str
+    schema: int
 
 
 def content_release(

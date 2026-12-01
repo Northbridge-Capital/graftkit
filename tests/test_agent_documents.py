@@ -1,8 +1,6 @@
 """The documents agents read, pinned by snapshots: ``describe --json`` and the generated skill.
 
-When a change to either is intended, regenerate the snapshots with
-``UPDATE_SNAPSHOTS=1 uv run pytest tests/test_agent_documents.py`` and review the diff; raise
-``DESCRIBE_FORMAT_VERSION`` if a field of ``describe --json`` changed meaning or was removed.
+Regenerate with ``UPDATE_SNAPSHOTS=1`` only for an intended change, and review the diff.
 """
 
 from __future__ import annotations

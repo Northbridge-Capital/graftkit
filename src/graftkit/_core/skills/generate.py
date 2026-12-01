@@ -1,9 +1,6 @@
 """The generated skill: this root's commands, written for coding agents by ``skills sync``.
 
-It is built from the ``describe`` document, so it lists exactly the commands the root has, the
-core's and its extension's, with each command's agent policy. Only stable facts go in (names,
-help, policy, whether a command asks questions), never paths or current values, so it changes
-only when the commands do.
+Built from the ``describe`` document, with stable facts only, so it changes only with the commands.
 """
 
 from __future__ import annotations

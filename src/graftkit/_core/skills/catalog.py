@@ -1,8 +1,6 @@
 """A release of the content repository, as the CLI reads it.
 
-The release holds the shared skills (``skills/<name>/``), the bundles, the allow-list of
-vendors with the version pinned for each vendor a bundle uses, and ``vendors.lock``: the
-commit and per-skill content hashes those pins were reviewed at.
+Shared skills, bundles, the vendor allow-list, and ``vendors.lock`` with the reviewed pins.
 """
 
 from __future__ import annotations
@@ -114,6 +112,13 @@ class Catalog(FrozenModel):
                 f"Allow-listed: {', '.join(sorted(self.vendors)) or 'none'}."
             )
         return self.vendors[name]
+
+    def bundled_version(self, name: str) -> str:
+        """Return the version the release pins for a vendor its bundles use, or fail."""
+        version = self.vendor(name).version
+        if version is None:
+            raise CliError(f"{self.repository} {self.tag} pins no version for vendor `{name}`.")
+        return version
 
 
 def vendor_skills(entries: Iterable[str]) -> dict[str, set[str]]:

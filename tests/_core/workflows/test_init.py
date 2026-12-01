@@ -36,7 +36,7 @@ def test_init_without_workflow_or_content(tmp_path: Path, monkeypatch: pytest.Mo
     config = tomllib.loads((tmp_path / "graftkit.toml").read_text())
     assert "settings" not in config
     assert len(config["skills"]["harnesses"]) == 6
-    _ = (tmp_path / "graftkit.toml").unlink()
+    (tmp_path / "graftkit.toml").unlink()
     (tmp_path / ".github/workflows").mkdir(parents=True)
     _ = (tmp_path / ".github/workflows/graftkit.yml").write_text("mine")
     result = run(None, "init", "--yes")

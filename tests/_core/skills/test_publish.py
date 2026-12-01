@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -60,10 +61,10 @@ def fake_gh(
         'echo "https://github.com/acme/repo/pull/7"\n'
     )
     gh.chmod(0o755)
-    real = publish.shutil.which
+    real = shutil.which
 
     def use(found: str | None = str(gh)) -> None:
-        monkeypatch.setattr(publish.shutil, "which", lambda n: found if n == "gh" else real(n))
+        monkeypatch.setattr(shutil, "which", lambda n: found if n == "gh" else real(n))
 
     use()
     return use
@@ -128,6 +129,6 @@ def test_a_failed_change_leaves_the_checkout_as_it_was(checkout: Checkout) -> No
 
 
 def test_git_or_gh_that_cannot_start(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(publish.shutil, "which", lambda n: "/no/such/binary")
+    monkeypatch.setattr(shutil, "which", lambda n: "/no/such/binary")
     with pytest.raises(CliError, match="did not run"):
-        _ = publish._run("git", "status")  # pyright: ignore[reportPrivateUsage]
+        _ = publish._run("git", "status")

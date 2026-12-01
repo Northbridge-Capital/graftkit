@@ -1,9 +1,6 @@
 """Keeping each harness's link folder in step with the canonical skill folder.
 
-A harness that does not read ``CANONICAL_DIR`` gets one relative symbolic link per skill in
-its own folder, e.g. ``.claude/skills/<name> -> ../../.agents/skills/<name>``. The tool owns
-only links that point into ``CANONICAL_DIR``: anything else in a link folder is reported as
-stray and never touched.
+The tool owns only links into ``CANONICAL_DIR``; anything else in a link folder is a stray.
 """
 
 from __future__ import annotations

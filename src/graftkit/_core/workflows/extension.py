@@ -1,10 +1,6 @@
 """The extension workflow: scaffold a repository's extension in the standard shape.
 
-The scaffold is the ``templates/extension`` folder shipped with the core: ``package/`` is
-rendered into the repository's package and ``tests/`` into its tests. Files are
-``string.Template`` texts with ``$name``, ``$package`` and ``$cli``; ``_cli_`` in a path becomes
-the CLI's name. The templates are versioned with the core, and conformance checks
-(not template updates) keep older extensions on the standard.
+The templates are ``string.Template`` texts with ``$name``, ``$package`` and ``$cli``.
 """
 
 from __future__ import annotations
@@ -15,16 +11,15 @@ from importlib.resources import files
 from importlib.resources.abc import Traversable
 from pathlib import Path
 from string import Template
-from typing import Any, cast
 
 import tomlkit
 from cli_interview_kit import CliError
-from tomlkit.items import Table
 
 from graftkit import __version__
 from graftkit._core import patterns
 from graftkit._core.extension import ENTRY_POINT_GROUP
 from graftkit._core.identity import CLI_NAME, CONFIG_FILE
+from graftkit._core.skills.edit import child_table, names, set_names
 
 NAME = re.compile(patterns.NAME)
 PACKAGE = re.compile(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$")
@@ -96,6 +91,7 @@ def _templates() -> list[tuple[str, Path, str]]:
     found: list[tuple[str, Path, str]] = []
 
     def walk(node: Traversable, parts: tuple[str, ...]) -> None:
+        """Collect the templates under a folder."""
         for child in node.iterdir():
             if child.is_dir():
                 walk(child, (*parts, child.name))
@@ -114,26 +110,19 @@ def _templates() -> list[tuple[str, Path, str]]:
 def _register(pyproject: Path, name: str, target: str) -> None:
     """Add the entry point, and this core's minor series as a dev dependency, to pyproject.toml."""
     document = tomlkit.parse(pyproject.read_text(encoding="utf-8"))
-    project = cast("Table", document["project"])
-    if "entry-points" not in project:
-        project["entry-points"] = tomlkit.table(is_super_table=True)
-    groups = cast("Table", project["entry-points"])
-    if ENTRY_POINT_GROUP not in groups:
-        groups[ENTRY_POINT_GROUP] = tomlkit.table()
-    cast("Table", groups[ENTRY_POINT_GROUP])[name] = target
-    if "dependency-groups" not in document:
-        document["dependency-groups"] = tomlkit.table()
-    dependency_groups = cast("Table", document["dependency-groups"])
-    dev = cast("list[Any]", dependency_groups.setdefault("dev", tomlkit.array()))
-    if not any(re.split(r"[\s<>=!~;\[]", str(item))[0] == CLI_NAME for item in dev):
-        dev.append(f"{CLI_NAME}~={__version__}")
+    groups = child_table(child_table(document, "project"), "entry-points", super_table=True)
+    child_table(groups, ENTRY_POINT_GROUP)[name] = target
+    dependency_groups = child_table(document, "dependency-groups")
+    dev = names(dependency_groups, "dev")
+    if not any(re.split(r"[\s<>=!~;\[]", item)[0] == CLI_NAME for item in dev):
+        set_names(dependency_groups, "dev", [*dev, f"{CLI_NAME}~={__version__}"])
     _ = pyproject.write_text(tomlkit.dumps(document), encoding="utf-8")
 
 
 def _point_root_at(config: Path, name: str) -> None:
     """Set ``[cli] extension`` in graftkit.toml, replacing a ``core`` pin."""
     document = tomlkit.parse(config.read_text(encoding="utf-8"))
-    cli = cast("Table", document.setdefault("cli", tomlkit.table()))
+    cli = child_table(document, "cli")
     if "core" in cli:
         del cli["core"]
     cli["extension"] = name

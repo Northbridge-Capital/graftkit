@@ -13,7 +13,7 @@ from graftkit._core.skills.resolve import Resolution, upstream_skills
 from graftkit._core.skills.resolve import resolve as _resolve
 from graftkit.testing import FakeGitHub
 
-from builders import VENDOR_REPO, content_release, standard, vendor_release
+from builders import VENDOR_REPO, ReleaseOptions, content_release, standard, vendor_release
 
 SETTINGS = Settings(content_repository="example/agent-skills")
 
@@ -132,9 +132,9 @@ def test_clash_between_sources() -> None:
         ({"shared": ("git-commit", "Bad_Name")}, "invalid shared skill name `Bad_Name`"),
     ],
 )
-def test_broken_content_release(kwargs: dict[str, object], message: str) -> None:
+def test_broken_content_release(kwargs: ReleaseOptions, message: str) -> None:
     fetcher = standard()
-    _ = content_release(fetcher, "v2.0.0", **kwargs)  # pyright: ignore[reportArgumentType]
+    _ = content_release(fetcher, "v2.0.0", **kwargs)
     with pytest.raises(CliError, match=message):
         _ = resolve(_config({"shared": {"version": "v2.0.0"}}), fetcher, "0.1.0")
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import cast
 
 from cli_interview_kit import CliError, Command
 from pydantic import ConfigDict, Field
@@ -61,11 +60,11 @@ class Context(FrozenModel):
             return base.replaced(problems=(str(error),))
         found = base.replaced(root=repo.root, repo=repo, settings=repo.settings)
         spec = repo.config.cli.extension
-        if extension is None and spec is None:
-            return found
         try:
             if extension is None:
-                extension = load_extension(cast("str", spec))
+                if spec is None:
+                    return found
+                extension = load_extension(spec)
             commands = extension_commands(extension, repo)
         except CliError as error:
             return found.replaced(problems=(str(error),))

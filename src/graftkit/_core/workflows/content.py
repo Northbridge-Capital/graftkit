@@ -1,9 +1,6 @@
 """The content workflow: maintain the content repository and propose changes to it.
 
-``review`` runs in the content repository: it pins every bundled vendor skill by commit and
-content hash in ``vendors.lock``, then checks the whole release. ``promote`` runs in any root:
-it proposes one of its own skills, or a vendor skill, to the content repository as a pull
-request, reviewed there like any other change.
+``review`` pins and checks a release; ``promote`` proposes a skill to it as a pull request.
 """
 
 from __future__ import annotations
@@ -153,6 +150,7 @@ def _promote_local(
     """Return the change that adds a local skill to the content repository."""
 
     def change(clone: Path) -> None:
+        """Copy the skill into the clone, add it to the bundle, and check the release."""
         target = clone / SKILLS_DIR / name
         if target.exists():
             raise CliError(f"The content repository already has a shared skill `{name}`.")
@@ -168,6 +166,7 @@ def _promote_vendor(vendor: str, name: str, bundle: str, github: Fetcher) -> Cal
     """Return the change that adds an allow-listed vendor's skill to a bundle."""
 
     def change(clone: Path) -> None:
+        """Pin the vendor if needed, add the skill to the bundle, and check the release."""
         path = clone / VENDORS_FILE
         document = tomlkit.parse(path.read_text(encoding="utf-8"))
         vendors = child_table(document, "vendors")

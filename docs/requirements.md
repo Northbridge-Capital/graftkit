@@ -57,8 +57,8 @@ and the repository's own. People, CI and AI agents use the same commands.
 | N4 | GitHub is reached only through the GitHub CLI; graftkit never reads, stores or prints a token. | `test_answers_through_gh_api`, review |
 | N5 | The package builds, renders on PyPI and imports from a clean environment; it is typed (`py.typed`). | CI `build` (`twine check --strict`) |
 | N6 | 95% or more test coverage; warnings in tests are errors. | CI `test` |
-| N7 | Source passes strict type checking; workflows pass `actionlint` and `zizmor`; actions are pinned to commit SHAs. | CI `lint` |
-| N8 | The API reference is generated from the docstrings, builds without warnings, and lists every public name; every module follows the docstring convention. | CI `docs`, `tests/test_api_reference.py`, `tests/test_docstrings.py` |
+| N7 | `mypy --strict` passes on the source and the tests; workflows pass `actionlint` and `zizmor`; actions are pinned to commit SHAs. | CI `lint` |
+| N8 | The API reference is generated from the docstrings, builds without warnings, and lists every public name; the source, the scaffold templates and the tests follow the docstring and comment rules, and every pydantic field is described. | CI `docs`, `tests/test_api_reference.py`, `tests/test_docstrings.py` |
 
 ## Environment and constraints
 

@@ -1,16 +1,6 @@
 """Settings: the values that tie the CLI to an organisation, in one place.
 
-The core holds no organisation's repositories. Each setting is read from these layers, each
-overriding the one before:
-
-1. the built-in default (none, for every setting so far);
-2. the user's config file: ``$GRAFTKIT_CONFIG``, else ``$XDG_CONFIG_HOME/graftkit/
-   config.toml``, else ``~/.config/graftkit/config.toml``;
-3. the ``[settings]`` table of the root's ``graftkit.toml`` (committed, so CI and every
-   teammate get it);
-4. ``GRAFTKIT_<SETTING>`` environment variables, e.g. ``GRAFTKIT_CONTENT_REPOSITORY``.
-
-A command that needs a setting nobody gave fails with how to set it.
+Layers, each overriding the one before: the user config, the root's ``[settings]``, the environment.
 """
 
 from __future__ import annotations

@@ -1,8 +1,6 @@
 """``graftkit.lock``: what the skills commands installed, and from where.
 
-The lock is the record that makes the tool safe: it deletes or rewrites only the skills a
-lock entry owns. It also records a fingerprint of the ``[skills.sources]`` table it was
-written for, so a stale lock is noticed without asking GitHub anything.
+Its fingerprint of ``[skills.sources]`` lets a stale lock be noticed offline.
 """
 
 from __future__ import annotations

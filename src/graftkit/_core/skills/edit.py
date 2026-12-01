@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
 
 import tomlkit
+from cli_interview_kit import CliError
+from tomlkit import TOMLDocument
 from tomlkit.items import Table
 
 from graftkit._core.identity import CONFIG_FILE
@@ -28,7 +29,10 @@ def names(table: Table, key: str) -> list[str]:
     """Return a list of names from a table, empty if missing."""
     if key not in table:
         return []
-    return [str(item) for item in cast("list[Any]", table[key])]
+    value = table[key]
+    if not isinstance(value, list):
+        raise CliError(f"`{key}` must be a list of names.")
+    return [str(item) for item in value]
 
 
 def set_names(table: Table, key: str, values: list[str]) -> None:
@@ -40,8 +44,11 @@ def set_names(table: Table, key: str, values: list[str]) -> None:
         del table[key]
 
 
-def child_table(parent: Any, key: str, *, super_table: bool = False) -> Table:
+def child_table(parent: TOMLDocument | Table, key: str, *, super_table: bool = False) -> Table:
     """Return a child table, created if missing."""
     if key not in parent:
         parent[key] = tomlkit.table(is_super_table=super_table)
-    return cast("Table", parent[key])
+    value = parent[key]
+    if not isinstance(value, Table):
+        raise CliError(f"`{key}` must be a table.")
+    return value

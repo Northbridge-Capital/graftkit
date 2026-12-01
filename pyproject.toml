@@ -50,10 +50,11 @@ Changelog = "https://github.com/Northbridge-Capital/graftkit/blob/main/CHANGELOG
 
 [dependency-groups]
 dev = [
+  "mypy>=1.19",
   "pytest>=9.0",
   "pytest-cov>=7.0",
+  "pytest-xdist>=3.8",
   "ruff>=0.14",
-  "basedpyright>=1.18",
   "types-pyyaml>=6.0.12.20261122",
 ]
 docs = [
@@ -77,16 +78,33 @@ line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "DTZ", "S", "SIM", "PT", "RUF", "C4", "PIE", "D"]
+select = [
+  "E",    # pycodestyle errors
+  "F",    # pyflakes: undefined names, unused imports
+  "W",    # pycodestyle warnings
+  "I",    # import order
+  "B",    # bugbear: likely bugs
+  "UP",   # pyupgrade: syntax of the oldest supported Python
+  "DTZ",  # datetimes without a timezone
+  "S",    # bandit: security
+  "SIM",  # simplifications
+  "PT",   # pytest style
+  "RUF",  # ruff's own rules
+  "C4",   # comprehensions
+  "PIE",  # unnecessary code
+  "D",    # pydocstyle, NumPy convention below
+]
 
 [tool.ruff.lint.isort]
+# The tests' shared builders module is imported by name, so it sorts as local.
 known-local-folder = ["builders"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["D", "S101", "S106", "S603", "S607"]  # tests run real git and fake tools
+# Tests: no docstring sections, assert is the point, fake secrets, and real git or fake tools run.
+"tests/**/*.py" = ["D", "S101", "S106", "S603", "S607"]
 
 [tool.ruff.format]
 line-ending = "lf"
@@ -104,8 +122,15 @@ testpaths = ["tests"]
 source = ["src/graftkit"]
 branch = true
 
-[tool.basedpyright]
-include = ["src", "tests"]
-typeCheckingMode = "standard"
-strict = ["src"]
-reportMissingTypeStubs = false
+[tool.mypy]
+files = ["src", "tests"]
+strict = true
+# Beyond --strict: every rule the org code rules name, so none depends on mypy's defaults.
+disallow_untyped_defs = true
+disallow_any_generics = true
+warn_return_any = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+# Test modules are named by their path under tests/, so two folders may hold test_init.py.
+mypy_path = ["src", "tests"]
+explicit_package_bases = true

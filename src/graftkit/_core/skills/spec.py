@@ -56,9 +56,11 @@ def check_skill(folder: Path) -> list[Finding]:
     findings: list[Finding] = []
 
     def error(message: str) -> None:
+        """Record an error."""
         findings.append(Finding(skill=skill, level="error", message=message))
 
     def warning(message: str) -> None:
+        """Record a warning."""
         findings.append(Finding(skill=skill, level="warning", message=message))
 
     path = folder / SKILL_FILE
@@ -82,7 +84,7 @@ def check_skill(folder: Path) -> list[Finding]:
     if not isinstance(loaded, dict):
         error("The frontmatter must be a mapping of fields.")
         return findings
-    frontmatter: dict[str, object] = {str(key): value for key, value in loaded.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+    frontmatter: dict[str, object] = {str(key): value for key, value in loaded.items()}
     _check_fields(frontmatter, skill, error, warning)
     body = match.group(2)
     if not body.strip():
@@ -125,7 +127,7 @@ def _check_fields(
     metadata = frontmatter.get("metadata")
     if metadata is not None and not (
         isinstance(metadata, dict)
-        and all(isinstance(k, str) and isinstance(v, str) for k, v in metadata.items())  # pyright: ignore[reportUnknownVariableType]
+        and all(isinstance(k, str) and isinstance(v, str) for k, v in metadata.items())
     ):
         error("`metadata` must map strings to strings.")
     if extra := sorted(set(frontmatter) - SPEC_FIELDS):

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from cli_interview_kit import CliError
 
+from graftkit._core.skills.harness import HarnessName
 from graftkit._core.skills.links import apply_links, link_target, plan_links, skill_names
 
 
@@ -16,8 +17,8 @@ def _canonical(root: Path, *names: str) -> None:
         (root / ".agents" / "skills" / name).mkdir(parents=True)
 
 
-def _kinds(root: Path, harnesses: tuple[str, ...]) -> list[tuple[str, str]]:
-    plan = plan_links(root, harnesses, skill_names(root))  # pyright: ignore[reportArgumentType]
+def _kinds(root: Path, harnesses: tuple[HarnessName, ...]) -> list[tuple[str, str]]:
+    plan = plan_links(root, harnesses, skill_names(root))
     return [(change.kind, change.path) for change in plan.changes]
 
 

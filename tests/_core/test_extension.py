@@ -107,3 +107,12 @@ def test_from_package_errors(
     assert check_extension(empty, repo) == ["extension `acme` has no commands"]
     with pytest.raises(AssertionError, match="has no commands"):
         assert_conformant(empty, repo.root)
+
+
+def test_a_command_module_must_build_a_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, graftkit_root: Callable[[str], Path]
+) -> None:
+    package = _package(tmp_path, monkeypatch, {"odd": "def command(repo):\n    return 42\n"})
+    repo = Repo.load(graftkit_root(CORE))
+    with pytest.raises(CliError, match=r"`.*\.odd\.command` returned int, not a Command"):
+        _ = Extension.from_package("acme", package).commands(repo)

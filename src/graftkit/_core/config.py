@@ -134,7 +134,7 @@ class SkillsConfig(FrozenModel):
             return value
         return {
             name: (SharedSource if name == SHARED else VendorSource).model_validate(table)
-            for name, table in value.items()  # pyright: ignore[reportUnknownVariableType]
+            for name, table in value.items()
         }
 
     @model_validator(mode="after")
