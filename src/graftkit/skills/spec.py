@@ -7,12 +7,14 @@ look, such as frontmatter fields only some harnesses understand.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
-from typing import Any, Literal
+from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from graftkit.models import FrozenModel
 from graftkit.patterns import NAME
 
 SKILL_FILE = "SKILL.md"
@@ -31,10 +33,12 @@ _NOT_PROSE = re.compile(r"<!--.*?-->|^(```|~~~).*?^\1|`[^`\n]*`", re.DOTALL | re
 """HTML comments, fenced code blocks and inline code: links there are examples, not links."""
 
 
-class Finding(BaseModel):
-    """One problem with a skill."""
+Report = Callable[[str], None]
+"""Records one finding's message."""
 
-    model_config = ConfigDict(frozen=True)
+
+class Finding(FrozenModel):
+    """One problem with a skill."""
 
     skill: str = Field(description="The skill's folder name.")
     level: Literal["error", "warning"] = Field(description="Whether it fails validation.")
@@ -78,7 +82,7 @@ def check_skill(folder: Path) -> list[Finding]:
     if not isinstance(loaded, dict):
         error("The frontmatter must be a mapping of fields.")
         return findings
-    frontmatter: dict[str, Any] = {str(key): value for key, value in loaded.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+    frontmatter: dict[str, object] = {str(key): value for key, value in loaded.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
     _check_fields(frontmatter, skill, error, warning)
     body = match.group(2)
     if not body.strip():
@@ -89,10 +93,10 @@ def check_skill(folder: Path) -> list[Finding]:
 
 
 def _check_fields(
-    frontmatter: dict[str, Any],
+    frontmatter: dict[str, object],
     skill: str,
-    error: Any,
-    warning: Any,
+    error: Report,
+    warning: Report,
 ) -> None:
     """Check the frontmatter fields the specification defines."""
     name = frontmatter.get("name")
@@ -130,9 +134,8 @@ def _check_fields(
         )
 
 
-# A link must resolve to a file inside the skill, or to a sibling skill: skills often refer to each
-# other, and a sibling a root has not installed is worth a warning only.
-def _check_links(folder: Path, body: str, error: Any, warning: Any) -> None:
+# Skills link to siblings; one a root has not installed is only a warning.
+def _check_links(folder: Path, body: str, error: Report, warning: Report) -> None:
     """Check the relative links of a skill's body."""
     skill = folder.resolve()
     skills = skill.parent

@@ -17,8 +17,6 @@ WORKFLOW = Path(".github") / "workflows" / f"{CLI_NAME}.yml"
 """Where the CI check is written, relative to the root."""
 
 
-# The root pins this core's version. Skill sources are added afterwards with ``skills add``, which
-# resolves them.
 def init(
     root: Path,
     harnesses: list[HarnessName],

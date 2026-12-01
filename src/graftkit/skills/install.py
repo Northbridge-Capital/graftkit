@@ -12,28 +12,25 @@ from pathlib import Path
 from typing import Literal
 
 from cli_interview_kit import CliError
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from graftkit.models import FrozenModel
 from graftkit.skills.content import content_hash, read_folder, remove_folder, write_folder
 from graftkit.skills.harness import CANONICAL_DIR
 from graftkit.skills.lock import Lock
 from graftkit.skills.resolve import LICENSES_DIR, Resolution
 
 
-class SkillChange(BaseModel):
+class SkillChange(FrozenModel):
     """One change to a managed skill."""
-
-    model_config = ConfigDict(frozen=True)
 
     kind: Literal["add", "update", "remove"] = Field(description="What happens to the skill.")
     name: str = Field(description="The skill.")
     source: str = Field(description="The source that provides or provided it.")
 
 
-class Drift(BaseModel):
+class Drift(FrozenModel):
     """A managed skill that no longer matches its lock entry."""
-
-    model_config = ConfigDict(frozen=True)
 
     name: str = Field(description="The skill.")
     source: str = Field(description="The source that owns it.")
@@ -59,8 +56,7 @@ def plan_install(
 ) -> list[SkillChange]:
     """Plan the changes that make the root hold exactly the resolved skills."""
     owned = lock.owned() if lock else {}
-    # A local folder identical to the incoming skill is adopted, not a clash: that is how a
-    # promoted skill's local copy gives way to the shared release of it.
+    # An identical local folder is adopted: a promoted skill's local copy gives way to its release.
     clashes = [
         name
         for name, wanted in resolution.skills.items()

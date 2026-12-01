@@ -14,12 +14,13 @@ from pathlib import Path
 
 import tomlkit
 from cli_interview_kit import CliError
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 from tomlkit.items import Table
 
 from graftkit import __version__
 from graftkit.config import SHARED
 from graftkit.identity import CLI_NAME
+from graftkit.models import FrozenModel
 from graftkit.root import Repo
 from graftkit.skills.catalog import (
     BUNDLES_FILE,
@@ -48,10 +49,8 @@ WORKING_TREE = "(working tree)"
 """How a message names the content repository's uncommitted state."""
 
 
-class ReviewReport(BaseModel):
+class ReviewReport(FrozenModel):
     """What ``review`` pinned and found."""
-
-    model_config = ConfigDict(frozen=True)
 
     reviewed: dict[str, ReviewedVendor] = Field(description="The pins, by vendor.")
     changed: bool = Field(description="Whether vendors.lock differs from what it was.")
@@ -111,9 +110,7 @@ def review(folder: Path, github: Fetcher, *, check: bool = False) -> ReviewRepor
     )
 
 
-# ``skill`` is one of this root's own skills, copied into the content repository's ``skills/``, or
-# ``vendor/skill``, added to a bundle with ``vendors.lock`` regenerated. A vendor must already be on
-# the allow-list: allow-listing is its own reviewed change.
+# Allow-listing a vendor is its own reviewed change, so promote never adds one.
 def promote(
     repo: Repo, github: Fetcher, publisher: Publisher, skill: str, bundle: str | None
 ) -> str:

@@ -5,18 +5,17 @@ from __future__ import annotations
 import shutil
 import subprocess
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from graftkit.conformance import check_extension
 from graftkit.context import Context
 from graftkit.identity import CONFIG_FILE
+from graftkit.models import FrozenModel
 from graftkit.skills.fetch import GH_INSTALL
 
 
-class Check(BaseModel):
+class Check(FrozenModel):
     """The outcome of one check."""
-
-    model_config = ConfigDict(frozen=True)
 
     name: str = Field(description="What was checked.")
     ok: bool = Field(description="Whether it passed.")

@@ -55,15 +55,11 @@ class GhPublisher:
             _ = _run("git", "add", "-A", cwd=clone)
             return self._commit_push_open(clone, repository, branch, title, body)
 
-    # The checkout must be clean, so everything ``apply`` changes is the proposal: it is staged as a
-    # whole, ignored files excepted. If anything fails, the checkout is put back on its original
-    # branch, unchanged, and the new branch is deleted.
     def propose_here(
         self, root: Path, branch: str, title: str, body: str, apply: Callable[[], None]
     ) -> str:
         """Apply a change in the current checkout on a new branch and open a pull request."""
-        # Untracked files count, whatever status.showUntrackedFiles says: a failed change is
-        # rolled back with `git clean`, which must find nothing of the user's to delete.
+        # Untracked files count whatever git's config says, so a rollback's `git clean` spares them.
         if _run("git", "status", "--porcelain", "--untracked-files=all", cwd=root).strip():
             raise CliError("The checkout has uncommitted changes; commit or stash them first.")
         original = _run("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=root).strip()
@@ -99,9 +95,7 @@ class GhPublisher:
         return url.strip().splitlines()[-1] if url.strip() else ""
 
 
-# The checkout was clean before the change, so discarding every change and every untracked,
-# unignored file only undoes the change. Each step is best effort: a cleanup failure must not hide
-# the error that caused it.
+# Best effort: a cleanup failure must not hide the error that caused it.
 def _restore(root: Path, original: str, branch: str) -> None:
     """Put a checkout back on its original branch, unchanged, and delete the new branch."""
     for args in (
