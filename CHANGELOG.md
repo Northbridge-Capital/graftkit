@@ -6,3 +6,19 @@ All notable changes are documented here. The format follows
 version).
 
 ## [Unreleased]
+
+First release.
+
+### Added
+
+- `graftkit`: a root-aware launcher that finds the nearest `graftkit.toml` and runs the version
+  it pins, from PyPI (`[cli] core`) or the repository's own environment (`[cli] extension`).
+- Core commands: `init`, `doctor`, `describe` (`--json` for agents), `extension new` and
+  `extension check`, and `skills` (`status`, `sync`, `update`, `add`, `remove`, `vendors`,
+  `validate`, `new`, `review`, `promote`).
+- Extensions: `Extension` and `Extension.from_package`, entry points in the
+  `graftkit.extensions` group, and a mechanical command standard.
+- Agent skills for every harness from three origins: the content repository (shared skills and
+  bundles), allow-listed vendors, and the repository's own; pinned in `graftkit.lock` and
+  verified by commit and content hash.
+- `graftkit.testing` and a pytest plugin (`graftkit_root`, `graftkit_run`, `fake_github`).

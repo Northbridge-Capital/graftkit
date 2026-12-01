@@ -1,7 +1,12 @@
 # Security
 
-<!-- Describe what this package does with credentials, network access and user input, and what
-it deliberately does not do. Replace this comment with that paragraph. -->
+graftkit never reads, stores or prints a credential. It reaches GitHub only through the GitHub
+CLI (`gh api`, and `git` with `gh` for pull requests), so authentication is whatever `gh auth
+login` set up. It runs the graftkit version a repository pins (`uvx graftkit==X.Y.Z`) or the
+repository's own environment (`uv run`), and runs a repository's extension code there. Vendor
+skills are installed only from an allow-list, and bundled ones only when their commit and content
+hash match what the content release reviewed; a skill is files for an agent to read, and
+graftkit never executes them. `skills sync --check` works offline.
 
 ## Reporting a vulnerability
 

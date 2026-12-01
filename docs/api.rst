@@ -1,17 +1,65 @@
 API reference
 =============
 
-Generated from the docstrings and type annotations in ``src/``. Every public name is exported by
-``graftkit``; list each new one below, under a heading that groups it with its neighbours.
-``tests/test_api_reference.py`` fails if a name in ``__all__`` is missing.
+Generated from the docstrings and type annotations in ``src/``. Only the names on this page are
+public and follow semantic versioning (while ``0.x``, a breaking change bumps the minor version
+and is listed in the changelog); every other module is internal. ``tests/test_api_reference.py``
+fails if a name in ``graftkit.__all__`` or ``graftkit.testing.__all__`` is missing.
 
 .. currentmodule:: graftkit
 
-Example
--------
+Extensions
+----------
+
+A repository adds commands with an ``Extension``, exposed as an entry point in the
+``graftkit.extensions`` group (``<name> = "<package>.graftkit:EXTENSION"``) and named by
+``[cli] extension = "<name>"`` in its ``graftkit.toml``.
 
 .. autosummary::
    :toctree: generated/
    :nosignatures:
 
-   greet
+   Extension
+   Repo
+
+Declaring commands
+------------------
+
+Re-exported from `cli-interview-kit <https://pypi.org/project/cli-interview-kit/>`_: how
+commands, flags and interview questions are declared.
+
+.. autosummary::
+   :toctree: generated/
+   :nosignatures:
+
+   Command
+   Option
+   Interview
+   Question
+   Consent
+   Invocation
+   Console
+   CliError
+   non_empty
+   when
+
+.. currentmodule:: graftkit.testing
+
+Testing
+-------
+
+Helpers for testing an extension, or the core. The pytest plugin, registered as ``graftkit``
+wherever the package is installed, provides them as fixtures: ``graftkit_root(config)`` makes a
+temporary root with the developer's ``GRAFTKIT_*`` variables and user config kept out,
+``graftkit_run(root, *args, ...)`` is ``run``, and ``fake_github`` is a fresh ``FakeGitHub``.
+
+.. autosummary::
+   :toctree: generated/
+   :nosignatures:
+
+   run
+   Result
+   make_root
+   assert_conformant
+   FakeGitHub
+   isolate

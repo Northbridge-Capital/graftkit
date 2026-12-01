@@ -1,0 +1,26 @@
+# Written by `$cli init`. Checks that every agent skill is in step with $cli.lock, offline,
+# so it needs no token. uvx installs the launcher at this version; it then runs the version
+# this repository pins ([cli] core, or its own uv.lock when it has an extension), so the
+# version here only needs to be a working launcher.
+name: $cli
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Check the skills are in step with $cli.lock
+        run: uvx --from "$cli==$core" $cli skills sync --check

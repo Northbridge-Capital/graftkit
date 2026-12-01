@@ -14,9 +14,13 @@ from pathlib import Path
 import pytest
 
 import graftkit as package
+import graftkit.testing
 
 SOURCE = Path(package.__file__).parent
 PUBLIC = set(package.__all__) - {"__version__"}
+# graftkit.testing is public API too: its exports are public in its own module.
+PUBLIC_IN = {SOURCE / "testing" / "__init__.py": set(graftkit.testing.__all__)}
+MODULES = sorted(SOURCE.rglob("*.py"))
 FUNCTION_SECTIONS = ["Parameters", "Returns", "Yields", "Raises"]
 CLASS_SECTIONS = ["Attributes", "Methods"]
 
@@ -33,10 +37,12 @@ def package_errors() -> set[str]:
 
 
 def is_exception(name: str) -> bool:
-    """Whether a ``Raises`` entry names a package error or a built-in exception."""
-    builtin = getattr(builtins, name, None)
+    """Whether a ``Raises`` entry names a package error (its own or re-exported) or a built-in."""
+    found = (
+        getattr(package, name, None) if name in package.__all__ else getattr(builtins, name, None)
+    )
     return name in package_errors() or (
-        isinstance(builtin, type) and issubclass(builtin, BaseException)
+        isinstance(found, type) and issubclass(found, BaseException)
     )
 
 
@@ -92,18 +98,19 @@ def is_property(function: ast.FunctionDef) -> bool:
 def collect() -> list[tuple[str, Definition, bool]]:
     """Every module-level function and class, and the methods of classes: (id, node, public)."""
     found: list[tuple[str, Definition, bool]] = []
-    for path in sorted(SOURCE.glob("*.py")):
+    for path in MODULES:
+        module = path.relative_to(SOURCE).as_posix()
         for node in ast.parse(path.read_text()).body:
             if not isinstance(node, Definition):
                 continue
-            public = node.name in PUBLIC
-            found.append((f"{path.name}::{node.name}", node, public))
+            public = node.name in PUBLIC | PUBLIC_IN.get(path, set())
+            found.append((f"{module}::{node.name}", node, public))
             if isinstance(node, ast.ClassDef):
                 for member in node.body:
                     if isinstance(member, ast.FunctionDef) and not is_dunder(member.name):
                         member_public = public and not member.name.startswith("_")
                         found.append(
-                            (f"{path.name}::{node.name}.{member.name}", member, member_public)
+                            (f"{module}::{node.name}.{member.name}", member, member_public)
                         )
     return found
 
@@ -177,7 +184,7 @@ def check_class(node: ast.ClassDef, docstring: str) -> list[str]:
     return problems
 
 
-@pytest.mark.parametrize("module", sorted(SOURCE.glob("*.py")), ids=lambda path: path.name)
+@pytest.mark.parametrize("module", MODULES, ids=lambda path: path.relative_to(SOURCE).as_posix())
 def test_every_module_has_a_docstring(module: Path):
     assert ast.get_docstring(ast.parse(module.read_text())), "add a module docstring"
 

@@ -1,0 +1,18 @@
+"""The ``hello`` workflow."""
+
+
+def greeting(name: str, repository: str) -> str:
+    """Return the greeting ``hello`` prints.
+
+    Parameters
+    ----------
+    name
+        Who to greet.
+    repository
+        The repository's folder name.
+
+    Returns
+    -------
+    The greeting.
+    """
+    return f"Hello {name}, from {repository}."

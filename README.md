@@ -1,54 +1,130 @@
-# python-package-template
+# graftkit
 
-Scaffold for a new public Python package at Northbridge Capital. Starting point, not a managed
-dependency: everything here is yours to change once you've created a repo from this template.
+One CLI core for every repository, with each repository grafting on its own commands and agent
+skills. Works for people at a terminal, for CI, and for AI coding agents (Claude Code, Codex,
+Copilot, Cursor, opencode, pi, or your own harness).
 
-## Using this template
+- **Root-aware.** `graftkit` finds the repository it runs in (the nearest `graftkit.toml`, as git
+  finds `.git`) and runs the version that repository pins. Install it once; every repository
+  stays reproducible.
+- **Per-repository commands.** A repository adds its own commands as an extension: an AWS
+  repository gets AWS commands, a data repository gets data commands, all in the same shape.
+- **Agent skills, distributed.** Shared skills and bundles from your organisation's content
+  repository, skills from an allow-list of vendors, and each repository's own skills: pinned,
+  locked, hash-verified, and linked for every harness.
+- **Agent-ready commands.** Every command is a
+  [cli-interview-kit](https://pypi.org/project/cli-interview-kit/) declaration, so it runs as an
+  interview, from flags, or from an agent: `--questions` prints the interview as JSON and
+  `graftkit describe --json` lists every command in the repository.
 
-1. Create a new repo from this template (`gh repo create Northbridge-Capital/<name> --template
-   Northbridge-Capital/python-package-template --public`), or provision it via the
-   `terraform` repo's `stacks/github/org` so it gets the full public-package governance
-   (branch protection, tag protection, `pypi` environment, GitHub Pages, etc). A repo created
-   some other way needs Pages enabled by hand (Settings, Pages, Source: GitHub Actions), or the
-   `Docs` workflow fails.
-2. Clone it, then run:
+> **Status:** alpha (`0.x`). The public API is listed in the
+> [API reference](https://northbridge-capital.github.io/graftkit/api.html); a breaking change
+> bumps the minor version.
 
-   ```bash
-   scripts/init.sh <repo-name> "<one-line description>"
-   ```
+## Install
 
-   This renames `src/graftkit` to your import name, fills in the package name/description/
-   URLs across `pyproject.toml`, `CONTRIBUTING.md`, `SECURITY.md` and `docs/`, and deletes
-   nothing for you — review the diff.
-3. Delete `scripts/init.sh`, fill in the `<!-- -->` placeholder in `SECURITY.md`, write a real
-   `README.md`, replace the sample `greet` function (and its entry in `docs/api.rst`) with
-   your API, and start building. The documentation publishes to
-   `https://northbridge-capital.github.io/<name>/`.
+```bash
+uv tool install graftkit
+graftkit doctor
+```
 
-## What's included
+Requires [uv](https://docs.astral.sh/uv/) (the launcher runs pinned versions with `uvx`) and,
+for skills from GitHub, the [GitHub CLI](https://cli.github.com/) logged in with `gh auth login`.
+graftkit never handles a token itself.
 
-- `pyproject.toml`: hatchling build, `ruff` + `basedpyright` configured, `pytest` with coverage.
-- `.github/workflows/ci.yml`: lint, type-check, tests (Linux/macOS/Windows, two Python versions),
-  lowest-dependency tests, build check, and the `ci-required` job that infrastructure's branch
-  protection gates on.
-- `.github/workflows/release.yml`: tag `v*` on `main` to build, publish a GitHub Release, and
-  publish to PyPI via trusted publishing (no stored token). Also runnable by hand as a dry run.
-- `docs/` and `.github/workflows/docs.yml`: a Sphinx API reference generated from the
-  docstrings (`numpydoc`, `pydata-sphinx-theme`), built strictly in CI and
-  published to GitHub Pages on every push to `main`. `tests/test_docstrings.py` and
-  `tests/test_api_reference.py` keep the docstrings and `docs/api.rst` complete.
-- `.github/dependabot.yml`: weekly version updates for GitHub Actions and Python dependencies,
-  with a one-week cooldown.
-- `Justfile`: `just sync` / `just lint` / `just test` / `just docs` / `just docs-build`.
-- `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `CODE_OF_CONDUCT.md`: process docs, mostly
-  generic as written.
-- `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`: generic issue/PR forms --
-  tighten them once the package has real, package-specific things to ask about.
+## Start a repository
 
-## What's deliberately not included
+```bash
+graftkit init     # writes graftkit.toml and a CI check; asks which harnesses to serve
+```
 
-This is a one-time scaffold, not something kept in sync afterward. In particular, GitHub repo
-governance (branch protection, tag protection, CODEOWNERS, the `pypi` and `github-pages`
-environments, GitHub Pages itself, secret scanning, Dependabot security updates) is managed by
-Terraform in the `terraform` repo, not by this template —
-see that repo's README for the full pattern.
+```toml
+# graftkit.toml
+[cli]
+core = "0.1.0"                       # the graftkit version this repository runs
+
+[settings]
+content_repository = "acme/agent-skills"   # your organisation's shared skills, if any
+
+[skills]
+harnesses = ["claude", "codex", "copilot", "pi"]
+```
+
+## Skills
+
+Every skill lives in `.agents/skills/<name>/`, which most harnesses read directly; Claude Code
+gets a relative link per skill in `.claude/skills/`. Commit both, with `graftkit.lock`.
+
+```bash
+graftkit skills new                       # scaffold a skill of this repository's own
+graftkit skills add shared --bundle common  # skills from your content repository
+graftkit skills add databricks --all      # every skill of an allow-listed vendor
+graftkit skills status                    # every skill, its origin and its state
+graftkit skills update --pr               # move pins to the latest releases, as a pull request
+graftkit skills sync --check              # for CI: offline, fails on any difference
+```
+
+```toml
+[skills.sources.shared]          # the content repository: shared skills, bundles, allow-list
+version = "v1.4.0"
+bundles = ["common"]
+
+[skills.sources.databricks]      # a vendor on the allow-list, pinned by this repository
+version = "v0.2.56"
+skills = ["*"]
+exclude = ["databricks-serverless-migration"]
+```
+
+A skill folder the lock does not own is the repository's own and is never touched. Vendor
+skills are verified against the commit and content hash the content release reviewed, so a
+moved tag fails instead of installing something new.
+
+### The content repository
+
+Your organisation's shared skills live in one repository:
+
+```
+graftkit-content.toml   schema = 1, requires_core = ">=0.1,<1"
+skills/<name>/SKILL.md  shared skills, to the Agent Skills specification
+bundles.toml            named sets of shared and vendor skills
+vendors.toml            the allow-list, with a reviewed version per bundled vendor
+vendors.lock            commit and content hash of every bundled vendor skill
+```
+
+`graftkit skills review` there pins bundled vendor skills in `vendors.lock` and checks the
+release; tag it to release. Any repository proposes a skill to it with
+`graftkit skills promote <skill>`, as a pull request.
+
+## Your own commands
+
+In a Python repository:
+
+```bash
+graftkit extension new     # scaffolds commands/, workflows/ and tests, registers the entry point
+uv sync
+graftkit hello             # the example command, run inside the repository's environment
+```
+
+See [Writing an extension](https://northbridge-capital.github.io/graftkit/extending.html). Each
+command is held to one standard (`graftkit extension check`), so every repository's CLI reads
+the same.
+
+## Documentation
+
+<https://northbridge-capital.github.io/graftkit/>: writing an extension, settings,
+architecture, and the API reference.
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/) and [just](https://github.com/casey/just). See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+```bash
+just sync   # install dependencies
+just lint   # ruff, ruff format, basedpyright
+just test   # pytest with coverage
+```
+
+## Licence
+
+MIT. graftkit is maintained by Northbridge Capital.
