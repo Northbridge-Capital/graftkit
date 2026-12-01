@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
+
+from graftkit.models import FrozenModel
 
 CANONICAL_DIR = ".agents/skills"
 """Where every skill's files live, relative to the root."""
@@ -16,10 +18,8 @@ CANONICAL_DIR = ".agents/skills"
 HarnessName = Literal["claude", "codex", "copilot", "cursor", "opencode", "pi"]
 
 
-class Harness(BaseModel):
+class Harness(FrozenModel):
     """One coding-agent harness."""
-
-    model_config = ConfigDict(frozen=True)
 
     name: HarnessName = Field(description="The name used in graftkit.toml.")
     title: str = Field(description="The product name, for messages.")

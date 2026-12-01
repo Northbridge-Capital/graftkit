@@ -55,8 +55,7 @@ class Fetcher(Protocol):
         ...
 
 
-# Tarballs are kept in a cache folder keyed by repository and commit SHA. A commit's content never
-# changes, so a cached archive never goes stale; delete the folder to reclaim space.
+# Cached by commit SHA, whose content never changes, so an archive never goes stale.
 class GitHubCLI:
     """A ``Fetcher`` over ``gh api``, downloading each commit at most once."""
 
@@ -151,8 +150,7 @@ def untar(archive: bytes) -> dict[str, bytes]:
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
         for member in tar:
             parts = PurePosixPath(member.name).parts[1:]
-            # Only regular files, and only paths that stay inside the folder they are written to
-            # on every platform: no `..`, and no backslash, which Windows reads as a separator.
+            # Windows reads a backslash as a separator, so such a name could escape the folder.
             if not member.isfile() or not parts or ".." in parts or any("\\" in p for p in parts):
                 continue
             handle = tar.extractfile(member)

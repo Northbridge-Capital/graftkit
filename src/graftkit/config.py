@@ -21,7 +21,7 @@ from pydantic import (
 
 from graftkit import identity
 from graftkit.errors import one_line
-from graftkit.models import FileModel
+from graftkit.models import FrozenModel
 from graftkit.patterns import NAME, QUALIFIED, TAG, VERSION
 from graftkit.settings import Settings
 from graftkit.skills.harness import HarnessName
@@ -30,7 +30,7 @@ SHARED = "shared"
 """The source name of the content repository: shared skills, bundles and the allow-list."""
 
 
-class CliConfig(FileModel):
+class CliConfig(FrozenModel):
     """The ``[cli]`` table: how the root gets its core and its own commands."""
 
     extension: str | None = Field(
@@ -56,7 +56,7 @@ class CliConfig(FileModel):
         return self
 
 
-class SharedSource(FileModel):
+class SharedSource(FrozenModel):
     """``[skills.sources.shared]``: shared skills and bundles from the content repository."""
 
     version: str = Field(pattern=TAG, description="The content release tag.")
@@ -81,7 +81,7 @@ class SharedSource(FileModel):
         return self
 
 
-class VendorSource(FileModel):
+class VendorSource(FrozenModel):
     """``[skills.sources.<vendor>]``: skills from an allow-listed vendor, or a version override."""
 
     version: str = Field(pattern=TAG, description="The vendor's release tag.")
@@ -115,7 +115,7 @@ def _check_names(names: Iterable[str], pattern: str, field: str) -> None:
         raise ValueError(f"`{field}` lists a name twice")
 
 
-class SkillsConfig(FileModel):
+class SkillsConfig(FrozenModel):
     """The ``[skills]`` table: which harnesses the root's skills serve, and where they come from."""
 
     harnesses: tuple[HarnessName, ...] = Field(
@@ -167,7 +167,7 @@ class SkillsConfig(FileModel):
         }
 
 
-class Config(FileModel):
+class Config(FrozenModel):
     """The whole ``graftkit.toml``."""
 
     cli: CliConfig = Field(description="How the root gets its core and its own commands.")

@@ -19,20 +19,19 @@ import os
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
 
 from cli_interview_kit import CliError
 from pydantic import Field, ValidationError
 
 from graftkit.errors import one_line
 from graftkit.identity import CONFIG_FILE, env_var, user_folder
-from graftkit.models import FileModel
+from graftkit.models import FrozenModel
 from graftkit.patterns import REPOSITORY
 
 CONFIG_ENV = env_var("CONFIG")
 
 
-class Settings(FileModel):
+class Settings(FrozenModel):
     """Every setting, as ``graftkit.toml``'s ``[settings]`` and the user config spell them."""
 
     content_repository: str | None = Field(
@@ -60,9 +59,9 @@ def user_config_path() -> Path:
     return user_folder("config") / "config.toml"
 
 
-def load_settings(root_settings: Mapping[str, Any] | None = None) -> Settings:
+def load_settings(root_settings: Mapping[str, object] | None = None) -> Settings:
     """Merge every layer into the settings in force."""
-    merged: dict[str, Any] = {}
+    merged: dict[str, object] = {}
     for where, layer in (
         (str(user_config_path()), _user_config()),
         (f"[settings] in {CONFIG_FILE}", dict(root_settings or {})),
@@ -76,7 +75,7 @@ def load_settings(root_settings: Mapping[str, Any] | None = None) -> Settings:
     return Settings.model_validate(merged)
 
 
-def _user_config() -> dict[str, Any]:
+def _user_config() -> dict[str, object]:
     """Read the user's config file; missing means empty."""
     path = user_config_path()
     if not path.is_file():
@@ -87,7 +86,7 @@ def _user_config() -> dict[str, Any]:
         raise CliError(f"Cannot read {path}: {error}.") from error
 
 
-def _environment() -> dict[str, Any]:
+def _environment() -> dict[str, object]:
     """Read ``GRAFTKIT_<SETTING>`` variables for every known setting."""
     return {
         name: value for name in Settings.model_fields if (value := os.environ.get(env_var(name)))

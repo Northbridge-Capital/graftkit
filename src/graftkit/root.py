@@ -6,27 +6,19 @@ import os
 from pathlib import Path
 
 from cli_interview_kit import CliError
-from pydantic import BaseModel, ConfigDict
+from pydantic import Field
 
 from graftkit.config import Config, load_config
 from graftkit.identity import CONFIG_FILE, env_var
+from graftkit.models import FrozenModel
 from graftkit.settings import Settings, load_settings
 
 ROOT_ENV = env_var("ROOT")
 """Names the root explicitly, instead of searching upwards from the working directory."""
 
 
-class Repo(BaseModel):
+class Repo(FrozenModel):
     """The repository root a command runs in, as the core hands it to every command.
-
-    Attributes
-    ----------
-    root
-        The absolute path of the folder holding ``graftkit.toml``.
-    config
-        The root's validated ``graftkit.toml``.
-    settings
-        The settings in force, every layer merged.
 
     Methods
     -------
@@ -34,11 +26,9 @@ class Repo(BaseModel):
         Read and validate the root at a path.
     """
 
-    model_config = ConfigDict(frozen=True)
-
-    root: Path
-    config: Config
-    settings: Settings
+    root: Path = Field(description="The absolute path of the folder holding ``graftkit.toml``.")
+    config: Config = Field(description="The root's validated ``graftkit.toml``.")
+    settings: Settings = Field(description="The settings in force, every layer merged.")
 
     @classmethod
     def load(cls, root: Path) -> Repo:

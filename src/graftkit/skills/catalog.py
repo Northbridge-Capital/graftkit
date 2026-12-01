@@ -16,7 +16,7 @@ from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from pydantic import Field, ValidationError, model_validator
 
 from graftkit.errors import one_line
-from graftkit.models import FileModel
+from graftkit.models import FrozenModel
 from graftkit.patterns import NAME, QUALIFIED, REPOSITORY, TAG
 from graftkit.skills.spec import SKILL_FILE, is_valid_name
 
@@ -30,14 +30,14 @@ SCHEMA = 1
 REVIEWED_FORMAT = 1
 
 
-class Manifest(FileModel):
+class Manifest(FrozenModel):
     """``graftkit-content.toml``: what a release needs from the CLI reading it."""
 
     schema_: int = Field(alias="schema", description="The content format version.")
     requires_core: str = Field(description="The core versions that can read this release.")
 
 
-class Bundle(FileModel):
+class Bundle(FrozenModel):
     """One bundle: shared skills by name, vendor skills as ``vendor/skill``."""
 
     skills: tuple[str, ...] = Field(description="The bundle's skills.")
@@ -50,7 +50,7 @@ class Bundle(FileModel):
         return self
 
 
-class Vendor(FileModel):
+class Vendor(FrozenModel):
     """One allow-listed vendor."""
 
     repository: str = Field(pattern=REPOSITORY, description="``owner/name``.")
@@ -65,7 +65,7 @@ class Vendor(FileModel):
     description: str = Field(default="", description="What the vendor provides.")
 
 
-class ReviewedVendor(FileModel):
+class ReviewedVendor(FrozenModel):
     """What ``vendors.lock`` records for one pinned vendor."""
 
     repository: str = Field(description="``owner/name``.")
@@ -74,19 +74,19 @@ class ReviewedVendor(FileModel):
     skills: dict[str, str] = Field(description="Content hash of each reviewed skill.")
 
 
-class BundlesFile(FileModel):
+class BundlesFile(FrozenModel):
     """``bundles.toml``."""
 
     bundles: dict[str, Bundle] = Field(default_factory=dict, description="Bundles by name.")
 
 
-class VendorsFile(FileModel):
+class VendorsFile(FrozenModel):
     """``vendors.toml``."""
 
     vendors: dict[str, Vendor] = Field(default_factory=dict, description="Vendors by name.")
 
 
-class ReviewedFile(FileModel):
+class ReviewedFile(FrozenModel):
     """``vendors.lock``."""
 
     lock_version: int = Field(description="The format version; required.")
@@ -95,7 +95,7 @@ class ReviewedFile(FileModel):
     )
 
 
-class Catalog(FileModel):
+class Catalog(FrozenModel):
     """One content release."""
 
     tag: str = Field(description="The release tag.")

@@ -16,13 +16,13 @@ from pydantic import Field, ValidationError
 
 from graftkit import identity
 from graftkit.config import SkillsConfig
-from graftkit.models import FileModel
+from graftkit.models import FrozenModel
 from graftkit.skills.generate import GENERATED
 
 LOCK_VERSION = 1
 
 
-class LockedSource(FileModel):
+class LockedSource(FrozenModel):
     """One source's installed skills."""
 
     repository: str = Field(description="The repository as ``owner/name``.")
@@ -45,7 +45,7 @@ class LockedSource(FileModel):
     skills: dict[str, str] = Field(description="Content hash of each installed skill.")
 
 
-class Lock(FileModel):
+class Lock(FrozenModel):
     """The whole lock file."""
 
     lock_version: int = Field(default=LOCK_VERSION, description="The lock format version.")
@@ -64,9 +64,7 @@ class Lock(FileModel):
         return {**self.owned(), **dict.fromkeys(self.generated, GENERATED)}
 
 
-# Settings (such as ``content_repository``) are deliberately left out: they can differ per machine
-# (user config, environment), and a lock must not look stale on a machine that sets them differently
-# from the one that wrote it.
+# Settings differ per machine, so they must not make a lock look stale elsewhere.
 def fingerprint(skills: SkillsConfig) -> str:
     """Return the fingerprint of a root's ``[skills.sources]`` table."""
     sources = {name: source.model_dump(mode="json") for name, source in skills.sources.items()}

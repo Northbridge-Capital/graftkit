@@ -14,34 +14,29 @@ from pathlib import Path
 from typing import Literal
 
 from cli_interview_kit import CliError
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from graftkit.models import FrozenModel
 from graftkit.skills.harness import CANONICAL_DIR, HARNESSES, LINK_DIRS, HarnessName
 
 
-class LinkChange(BaseModel):
+class LinkChange(FrozenModel):
     """One change to a link folder."""
-
-    model_config = ConfigDict(frozen=True)
 
     kind: Literal["create", "replace", "remove"] = Field(description="What happens to the link.")
     path: str = Field(description="The link, relative to the root.")
     target: str | None = Field(description="What the link points to afterwards; None if removed.")
 
 
-class Stray(BaseModel):
+class Stray(FrozenModel):
     """Something in a link folder the tool does not own."""
-
-    model_config = ConfigDict(frozen=True)
 
     path: str = Field(description="The entry, relative to the root.")
     reason: str = Field(description="Why it is stray and what to do about it.")
 
 
-class LinkPlan(BaseModel):
+class LinkPlan(FrozenModel):
     """What it takes to make every link folder match the canonical skills."""
-
-    model_config = ConfigDict(frozen=True)
 
     changes: tuple[LinkChange, ...] = Field(description="The changes, in order.")
     strays: tuple[Stray, ...] = Field(description="Entries left alone, to be resolved by hand.")

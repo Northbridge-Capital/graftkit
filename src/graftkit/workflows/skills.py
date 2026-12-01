@@ -14,12 +14,13 @@ from pathlib import Path
 from typing import Literal
 
 from cli_interview_kit import CliError
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 from tomlkit.items import Table as TomlTable
 
 from graftkit import __version__
 from graftkit.config import SHARED, SkillsConfig
 from graftkit.identity import CLI_NAME, CONFIG_FILE, LOCK_FILE
+from graftkit.models import FrozenModel
 from graftkit.root import Repo
 from graftkit.skills.catalog import vendor_skills
 from graftkit.skills.content import content_hash, read_folder, write_folder
@@ -53,10 +54,8 @@ references/ and link to it, e.g. [the details](references/details.md). -->
 """
 
 
-class _Report(BaseModel):
+class _Report(FrozenModel):
     """Base for the workflow's reports: immutable."""
-
-    model_config = ConfigDict(frozen=True)
 
 
 class SkillRow(_Report):
@@ -170,8 +169,6 @@ class SkillsWorkflow:
             overrides=overrides,
         )
 
-    # ``check`` stays offline and writes nothing. Otherwise GitHub is asked only when the lock is
-    # stale, managed skills drifted, or ``force`` reinstalls them.
     def sync(self, *, check: bool = False, force: bool = False) -> SyncReport:
         """Bring the root in step with its sources, links and specification, or check it is."""
         root = self.repo.root
@@ -271,8 +268,6 @@ class SkillsWorkflow:
             return self._edit_and_sync(self._add_shared(added, bundles, every=every))
         return self._edit_and_sync(self._add_vendor(source, added, bundles, every=every))
 
-    # A skill a remaining bundle provides is excluded from it; a skill only a removed bundle
-    # provided goes with the bundle.
     def remove(
         self, source: str, skills: list[str] | None = None, bundles: list[str] | None = None
     ) -> SyncReport:
@@ -345,8 +340,7 @@ class SkillsWorkflow:
         folder.mkdir(parents=True)
         text = SKILL_TEMPLATE.format(
             name=name,
-            # A JSON string is a YAML string, quoted, so no description can turn into a boolean,
-            # a number or a null.
+            # A JSON string is a quoted YAML string: a description never becomes a bool or number.
             description=json.dumps(" ".join(description.split())),
             title=name.replace("-", " ").capitalize(),
         )
@@ -366,12 +360,9 @@ class SkillsWorkflow:
         """Write planned skill changes and the new lock; return the lock now in force."""
         apply_install(self.repo.root, lock, resolution, changes)
         generated = lock.generated if lock else {}
-        return save_lock(
-            self.repo.root, resolution.lock.model_copy(update={"generated": generated})
-        )
+        return save_lock(self.repo.root, resolution.lock.replaced(generated=generated))
 
-    # The generated skill depends only on the root's commands, so it is rebuilt offline whenever
-    # they change, without resolving any source. A hand edit is simply overwritten.
+    # Rebuilt from the commands alone, offline; a hand edit is overwritten.
     def _generate(self, lock: Lock | None, *, check: bool) -> tuple[Lock | None, str | None]:
         """Write the generated skill and record it, or in check mode report it out of date."""
         files = self.generated()
@@ -390,11 +381,9 @@ class SkillsWorkflow:
             return lock, f"the generated `{GENERATED_SKILL}` skill is out of date"
         write_folder(folder, files)
         base = lock or Lock(inputs=fingerprint(self.skills), sources={})
-        new = base.model_copy(update={"generated": {GENERATED_SKILL: digest}})
+        new = base.replaced(generated={GENERATED_SKILL: digest})
         return save_lock(self.repo.root, new), None
 
-    # Resolution and planning run before anything but graftkit.toml is written, so an unknown
-    # bundle, a missing skill or a clash restores the file and changes nothing.
     def _edit_and_sync(self, change: Callable[[TomlTable], None]) -> SyncReport:
         """Edit the sources, install, and sync; a bad edit leaves graftkit.toml unchanged."""
         path = self.repo.root / CONFIG_FILE
@@ -410,7 +399,7 @@ class SkillsWorkflow:
             raise CliError(f"{error} {CONFIG_FILE} is unchanged.") from error
         _ = edited._install(lock, resolution, changes)
         report = edited.sync()
-        return report.model_copy(update={"changes": tuple(changes)})
+        return report.replaced(changes=tuple(changes))
 
     def _repositories(self, targets: list[str]) -> dict[str, str]:
         """Return each target source's repository, refusing ones this root does not pin."""
@@ -478,8 +467,7 @@ class SkillsWorkflow:
                 f"`{source}` is not on the allow-list of {catalog.repository} {catalog.tag}. "
                 f"Allow-listed: {', '.join(sorted(catalog.vendors)) or 'none'}."
             )
-        # Keep an existing pin; otherwise start from the reviewed version, so adding a skill
-        # never moves a bundled vendor off what the content release reviewed.
+        # Start from the reviewed version, so adding a skill never moves a bundled vendor off it.
         existing = self.skills.vendors.get(source)
         vendor = catalog.vendors[source]
         version = existing.version if existing else vendor.version

@@ -94,8 +94,7 @@ def _pinned_command(cli: CliConfig, root: Path) -> list[str] | None:
     return ["uvx", "--from", f"{CLI_NAME}=={cli.core}", CLI_NAME]
 
 
-# That is ``.venv`` under the root, or wherever ``UV_PROJECT_ENVIRONMENT`` puts it (relative paths
-# are relative to the root, as uv reads them).
+# uv resolves a relative UV_PROJECT_ENVIRONMENT against the project root.
 def _in_environment(root: Path) -> bool:
     """Whether this process runs in the root's own virtual environment."""
     environment = root / os.environ.get("UV_PROJECT_ENVIRONMENT", ".venv")

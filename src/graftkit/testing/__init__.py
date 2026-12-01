@@ -24,13 +24,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cli_interview_kit import CliError
-from pydantic import BaseModel, ConfigDict
+from pydantic import Field
 
 from graftkit.conformance import check_extension
 from graftkit.context import Context
 from graftkit.extension import Extension
 from graftkit.identity import CONFIG_FILE, env_var
 from graftkit.launcher import DELEGATED_ENV, run_here
+from graftkit.models import FrozenModel
 from graftkit.root import ROOT_ENV, Repo
 from graftkit.settings import CONFIG_ENV, Settings
 from graftkit.skills.fetch import CACHE_ENV, Fetcher, select_files
@@ -60,24 +61,12 @@ def isolate(monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:
         monkeypatch.delenv(env_var(name), raising=False)
 
 
-class Result(BaseModel):
-    """What a command run printed and returned.
+class Result(FrozenModel):
+    """What a command run printed and returned."""
 
-    Attributes
-    ----------
-    code
-        The exit code.
-    out
-        Everything printed to stdout.
-    err
-        Everything printed to stderr.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    code: int
-    out: str
-    err: str
+    code: int = Field(description="The exit code.")
+    out: str = Field(description="Everything printed to stdout.")
+    err: str = Field(description="Everything printed to stderr.")
 
 
 def make_root(folder: Path, config: str) -> Path:

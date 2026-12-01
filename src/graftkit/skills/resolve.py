@@ -13,10 +13,11 @@ from collections.abc import Iterable
 from typing import cast
 
 from cli_interview_kit import CliError
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from graftkit.config import SHARED, SharedSource, SkillsConfig, VendorSource
 from graftkit.identity import CLI_NAME
+from graftkit.models import FrozenModel
 from graftkit.settings import Settings
 from graftkit.skills.catalog import SKILLS_DIR, Catalog, Vendor, parse_catalog, vendor_skills
 from graftkit.skills.content import content_hash
@@ -30,20 +31,16 @@ LICENSES_DIR = ".agents/licenses"
 LEGAL_PREFIXES = ("LICENSE", "LICENCE", "NOTICE", "COPYING")
 
 
-class Wanted(BaseModel):
+class Wanted(FrozenModel):
     """One skill a root should hold, with its files."""
-
-    model_config = ConfigDict(frozen=True)
 
     source: str = Field(description="The source that provides it.")
     files: dict[str, bytes] = Field(description="Its files by path relative to its folder.")
     hash: str = Field(description="The content hash of its files.")
 
 
-class Resolution(BaseModel):
+class Resolution(FrozenModel):
     """Everything the sources say a root should hold."""
-
-    model_config = ConfigDict(frozen=True)
 
     skills: dict[str, Wanted] = Field(description="Wanted skills by name.")
     legal: dict[str, dict[str, bytes]] = Field(description="Licence files by vendor name.")
@@ -177,11 +174,7 @@ def _vendor(
     return entry, files, licence
 
 
-# A skill is any folder below ``skills_path`` that holds a ``SKILL.md``, at any depth, so one path
-# covers a vendor that groups its skills (``plugins/<plugin>/skills/<skill>``). A skill's own
-# subfolders belong to it, even if they hold a ``SKILL.md`` themselves. A folder whose name is not
-# a valid skill name is not a skill (the specification ties the name to the folder): it is skipped,
-# so it can never become a folder name in a root or need excluding.
+# The spec ties a skill's name to its folder, so a folder with an invalid name is not a skill.
 def upstream_skills(files: dict[str, bytes], skills_path: str) -> dict[str, dict[str, bytes]]:
     """Return a vendor release's skills by name, each with its files."""
     prefix = f"{skills_path.strip('/')}/"

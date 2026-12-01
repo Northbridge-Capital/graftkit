@@ -20,19 +20,19 @@ from types import ModuleType
 from typing import cast
 
 from cli_interview_kit import CliError, Command
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import Field, ValidationError
 
 from graftkit import commands as core_commands
 from graftkit.errors import one_line
 from graftkit.identity import CLI_NAME
+from graftkit.models import FrozenModel
 from graftkit.patterns import NAME
 from graftkit.root import Repo
 
 ENTRY_POINT_GROUP = f"{CLI_NAME}.extensions"
 """The entry point group an extension is published in."""
 
-# The core follows its own standard, one module per command named after it, so its command names
-# are its modules' names; ``help`` is argparse's.
+# The core follows its own standard (module name = command name); `help` is argparse's.
 RESERVED = frozenset(
     {info.name for info in pkgutil.iter_modules(core_commands.__path__)} | {"help"}
 )
@@ -42,19 +42,10 @@ CommandFactory = Callable[[Repo], Command]
 """What every command module of an extension defines as ``command``."""
 
 
-class Extension(BaseModel):
+class Extension(FrozenModel):
     """What a repository adds to the core: a name and a factory of its commands.
 
     The factory receives the ``Repo``, so commands never work out the root themselves.
-
-    Attributes
-    ----------
-    name
-        The extension's name: its entry point and ``[cli] extension``.
-    commands
-        Returns the repository's top-level commands for a root.
-    package
-        The commands package when built with ``from_package``, for conformance.
 
     Methods
     -------
@@ -62,11 +53,16 @@ class Extension(BaseModel):
         Build an extension from a package with one command per module.
     """
 
-    model_config = ConfigDict(frozen=True)
-
-    name: str = Field(pattern=NAME)
-    commands: Callable[[Repo], tuple[Command, ...]]
-    package: str | None = None
+    name: str = Field(
+        pattern=NAME, description="The extension's name: its entry point and ``[cli] extension``."
+    )
+    commands: Callable[[Repo], tuple[Command, ...]] = Field(
+        description="Returns the repository's top-level commands for a root."
+    )
+    package: str | None = Field(
+        default=None,
+        description="The commands package when built with ``from_package``, for conformance.",
+    )
 
     @classmethod
     def from_package(cls, name: str, package: str) -> Extension:

@@ -8,10 +8,13 @@ only when the commands do.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING
 
 from graftkit.identity import CLI_NAME
 from graftkit.skills.spec import SKILL_FILE
+
+if TYPE_CHECKING:
+    from graftkit.workflows.describe import Description
 
 GENERATED_SKILL = CLI_NAME
 """The generated skill's name, and its folder in ``.agents/skills``."""
@@ -20,12 +23,12 @@ GENERATED = "generated"
 """The origin ``skills status`` shows for it."""
 
 
-def generated_skill(document: dict[str, Any]) -> dict[str, bytes]:
+def generated_skill(document: Description) -> dict[str, bytes]:
     """Return the generated skill's files for a ``describe`` document."""
     rows = "\n".join(
-        f"| `{entry['command']}` | {_cell(entry['help'])} | {entry['agent']} | "
-        f"{'yes' if entry['interview'] else 'no'} |"
-        for entry in document["commands"]
+        f"| `{entry.command}` | {_cell(entry.help)} | {entry.agent} | "
+        f"{'yes' if entry.interview else 'no'} |"
+        for entry in document.commands
     )
     text = f"""---
 name: {GENERATED_SKILL}

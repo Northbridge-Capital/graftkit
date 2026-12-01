@@ -60,8 +60,7 @@ CLASHING = Extension(
 """
 
 
-# Requesting graftkit_root first runs its isolation (the developer's environment out), so the test
-# settings below are set on top of it, not wiped by it.
+# Requesting graftkit_root runs its isolation first, so these settings are not wiped by it.
 @pytest.fixture(autouse=True)
 def _clean_env(graftkit_root: object, monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the developer's own environment and config out; use neutral test settings."""

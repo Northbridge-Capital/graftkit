@@ -160,10 +160,13 @@ def check_class(node: ast.ClassDef, docstring: str) -> list[str]:
     order = [name for name in found if name in CLASS_SECTIONS]
     if order != [name for name in CLASS_SECTIONS if name in found]:
         problems.append(f"sections must be in the order {CLASS_SECTIONS}, got {order}")
+    # A pydantic model's fields are described in Field(description=...), so only ClassVars count.
+    is_model = any(isinstance(base, ast.Name) and base.id.endswith("Model") for base in node.bases)
     attributes: list[str] = []
     for member in node.body:
         if isinstance(member, ast.AnnAssign) and isinstance(member.target, ast.Name):
-            attributes.append(member.target.id)
+            if not is_model or "ClassVar" in ast.unparse(member.annotation):
+                attributes.append(member.target.id)
         elif (
             isinstance(member, ast.FunctionDef)
             and is_property(member)
