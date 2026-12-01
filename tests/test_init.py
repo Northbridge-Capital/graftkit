@@ -1,3 +1,7 @@
+"""The public package: its version."""
+
+from __future__ import annotations
+
 from importlib.metadata import version
 
 import graftkit

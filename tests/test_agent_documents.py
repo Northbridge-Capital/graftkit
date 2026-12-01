@@ -13,10 +13,9 @@ from pathlib import Path
 
 from graftkit.testing import run
 
-from fake_sources import CORE
+from builders import GENERATED_SKILL_FILE, skills_root
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
-ROOT = CORE + '\n[skills]\nharnesses = ["codex"]\n'
 
 
 def _matches(name: str, text: str) -> None:
@@ -33,6 +32,6 @@ def test_describe_matches_the_snapshot() -> None:
 
 
 def test_the_generated_skill_matches_the_snapshot(graftkit_root: Callable[[str], Path]) -> None:
-    root = graftkit_root(ROOT)
+    root = graftkit_root(skills_root("codex"))
     assert run(root, "skills", "sync").code == 0
-    _matches("generated-skill.md", (root / ".agents/skills/graftkit/SKILL.md").read_text())
+    _matches("generated-skill.md", (root / GENERATED_SKILL_FILE).read_text())

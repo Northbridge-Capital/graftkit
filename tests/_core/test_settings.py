@@ -1,3 +1,5 @@
+"""The settings layers."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -10,7 +12,7 @@ from graftkit._core.root import Repo
 from graftkit._core.settings import CONFIG_ENV, Settings, load_settings, user_config_path
 from graftkit.testing import run
 
-from fake_sources import CORE
+from builders import CORE
 
 
 @pytest.fixture

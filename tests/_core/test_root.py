@@ -1,3 +1,5 @@
+"""Finding and loading the root."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -8,7 +10,7 @@ from cli_interview_kit import CliError
 
 from graftkit._core.root import ROOT_ENV, Repo, find_root, locate
 
-from fake_sources import CORE
+from builders import CORE
 
 
 def test_finds_nearest_root_from_a_subfolder(graftkit_root: Callable[[str], Path]) -> None:

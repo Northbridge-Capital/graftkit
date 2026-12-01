@@ -1,3 +1,5 @@
+"""Checking skills against the Agent Skills specification."""
+
 from __future__ import annotations
 
 import textwrap
@@ -65,7 +67,10 @@ def test_valid_skill(tmp_path: Path) -> None:
 def test_missing_sibling_is_a_warning(tmp_path: Path) -> None:
     folder = _skill(tmp_path, "good", VALID.format(name="good"), ("references/details.md",))
     assert _messages(folder) == [
-        ("warning", "Link to `../other/SKILL.md` refers to skill `other`, which is not here.")
+        (
+            "warning",
+            "Link to `../other/SKILL.md` refers to skill `other`, which is not here.",
+        )
     ]
 
 

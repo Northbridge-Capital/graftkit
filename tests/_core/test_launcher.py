@@ -1,3 +1,5 @@
+"""Finding the root and delegating to the version it pins."""
+
 from __future__ import annotations
 
 import subprocess

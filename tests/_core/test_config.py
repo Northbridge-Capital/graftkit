@@ -1,3 +1,5 @@
+"""Reading and validating ``graftkit.toml``."""
+
 from __future__ import annotations
 
 from collections.abc import Callable

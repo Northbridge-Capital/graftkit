@@ -1,3 +1,5 @@
+"""Reading GitHub through ``gh api``: answers, errors, the archive cache and tar safety."""
+
 from __future__ import annotations
 
 import io
@@ -146,7 +148,12 @@ def test_gh_missing_or_broken(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_select_files() -> None:
-    files = {"a.md": b"1", "skills/x/SKILL.md": b"2", "skillsx/y": b"3", "LICENSE": b"4"}
+    files = {
+        "a.md": b"1",
+        "skills/x/SKILL.md": b"2",
+        "skillsx/y": b"3",
+        "LICENSE": b"4",
+    }
     assert select_files(files, ("skills", "LICENSE")) == {
         "skills/x/SKILL.md": b"2",
         "LICENSE": b"4",

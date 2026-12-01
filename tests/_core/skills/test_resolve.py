@@ -1,3 +1,5 @@
+"""Resolving a root's sources into exact skills and a lock."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -11,7 +13,7 @@ from graftkit._core.skills.resolve import Resolution, upstream_skills
 from graftkit._core.skills.resolve import resolve as _resolve
 from graftkit.testing import FakeGitHub
 
-from fake_sources import VENDOR_REPO, content_release, standard, vendor_release
+from builders import VENDOR_REPO, content_release, standard, vendor_release
 
 SETTINGS = Settings(content_repository="example/agent-skills")
 
@@ -188,7 +190,10 @@ def test_upstream_skills_are_found_at_any_depth() -> None:
 
 
 def test_upstream_skills_with_the_same_name_fail() -> None:
-    files = {"plugins/a/skills/one/SKILL.md": b"", "plugins/b/skills/one/SKILL.md": b""}
+    files = {
+        "plugins/a/skills/one/SKILL.md": b"",
+        "plugins/b/skills/one/SKILL.md": b"",
+    }
     with pytest.raises(CliError, match="Two skills below `plugins` are named `one`"):
         _ = upstream_skills(files, "plugins")
 
@@ -207,8 +212,3 @@ def test_vendor_folders_that_are_not_valid_skill_names_are_not_skills() -> None:
     _ = fetcher.publish(VENDOR_REPO, "v3", vendor_release("alpha", ".hidden", "Upper"))
     sources = {"shared": SHARED, "acme": {"version": "v3", "skills": ["*"]}}
     assert set(resolve(_config(sources), fetcher, "0.1.0").skills) == {"alpha", "git-commit"}
-
-
-def test_the_fake_github_reports_an_unknown_commit_as_gh_does() -> None:
-    with pytest.raises(CliError, match="HTTP 404"):
-        _ = FakeGitHub().files("o/r", "0" * 40, ("",))

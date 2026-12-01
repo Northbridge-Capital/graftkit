@@ -1,3 +1,5 @@
+"""The ``skills`` commands: sources, sync, local skills, updates and the generated skill."""
+
 from __future__ import annotations
 
 import json
@@ -6,14 +8,196 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+import yaml
 
 from graftkit._core.context import Context
 from graftkit._core.launcher import run_here
-from graftkit.testing import FakeGitHub
+from graftkit._core.skills.spec import check_skill
+from graftkit.testing import FakeGitHub, run
 
-from fake_sources import CORE, VENDOR_REPO, OfflineFetcher, content_release, standard
+from builders import (
+    CORE,
+    GENERATED_SKILL_FILE,
+    VENDOR_REPO,
+    FakePublisher,
+    OfflineFetcher,
+    command_extension,
+    content_release,
+    skills_root,
+    standard,
+)
+
+
+def test_sync_generates_a_skill_of_the_root_commands(graftkit_root: Callable[[str], Path]) -> None:
+    root = graftkit_root(skills_root("claude"))
+    extension = command_extension("deploy")
+    assert run(root, "skills", "sync", extension=extension).code == 0
+    text = (root / GENERATED_SKILL_FILE).read_text()
+    assert "| `graftkit deploy` | Deploy the bundle. | hand-off | no |" in text
+    assert "| `graftkit skills sync` |" in text
+    assert not [f for f in check_skill(root / GENERATED_SKILL_FILE.parent) if f.level == "error"]
+    lock = json.loads((root / "graftkit.lock").read_text())
+    assert list(lock["generated"]) == ["graftkit"]
+    assert (root / ".claude/skills/graftkit").is_symlink()
+    assert run(root, "skills", "sync", "--check", extension=extension).code == 0
+    status = run(root, "skills", "status", extension=extension).out
+    assert "generated" in status
+
+
+def test_check_notices_changed_commands_and_sync_rebuilds_offline(
+    graftkit_root: Callable[[str], Path],
+) -> None:
+    root = graftkit_root(skills_root("claude"))
+    assert run(root, "skills", "sync", extension=command_extension("deploy")).code == 0
+    grown = command_extension("deploy", "build")
+    check = run(root, "skills", "sync", "--check", extension=grown)
+    assert check.code == 1
+    assert "the generated `graftkit` skill is out of date" in check.err
+    assert run(root, "skills", "sync", extension=grown).code == 0
+    assert "`graftkit build`" in (root / GENERATED_SKILL_FILE).read_text()
+    _ = (root / GENERATED_SKILL_FILE).write_text("edited by hand")
+    assert run(root, "skills", "sync", extension=grown).code == 0
+    assert "`graftkit build`" in (root / GENERATED_SKILL_FILE).read_text()
+
+
+def test_a_local_skill_with_the_generated_name_is_refused(
+    graftkit_root: Callable[[str], Path],
+) -> None:
+    root = graftkit_root(skills_root("claude"))
+    (root / GENERATED_SKILL_FILE.parent).mkdir(parents=True)
+    _ = (root / GENERATED_SKILL_FILE).write_text("---\nname: graftkit\ndescription: Mine.\n---\n")
+    result = run(root, "skills", "sync")
+    assert result.code == 1
+    assert "A local skill is named `graftkit`" in result.err
+
+
+def test_update_as_a_pull_request(graftkit_root: Callable[[str], Path]) -> None:
+    github = standard()
+    root = graftkit_root(
+        skills_root("claude")
+        + '\n[skills.sources.shared]\nversion = "v1.0.0"\n'
+        + '[skills.sources.acme]\nversion = "v1"\nskills = ["beta"]\n'
+    )
+    assert run(root, "skills", "sync", github=github).code == 0
+    publisher = FakePublisher()
+    result = run(root, "skills", "update", "acme", "--pr", github=github, publisher=publisher)
+    assert result.code == 0, result.err
+    assert "Opened https://github.com/acme/repo/pull/9" in result.err
+    [(_, branch, title)] = publisher.opened
+    assert branch == "graftkit/skills-update-v2"
+    assert "acme v1 -> v2" in title
+    assert 'version = "v2"' in (root / "graftkit.toml").read_text()
+
+
+def _run(root: Path | None, *args: str) -> int:
+    """Run a command; these never need GitHub, and the fetcher fails the test if one asks."""
+    return run_here(Context.load(root, OfflineFetcher()), args)
+
+
+def _new(root: Path, name: str, description: str = "Use when testing.") -> int:
+    return _run(root, "skills", "new", "--name", name, "--description", description, "--yes")
+
+
+def test_new_creates_a_valid_linked_skill(
+    graftkit_root: Callable[[str], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = graftkit_root(skills_root("claude", "codex"))
+    assert _new(root, "add-scraper", "Use when: adding a scraper #domain.") == 0
+    text = (root / ".agents/skills/add-scraper/SKILL.md").read_text()
+    frontmatter = yaml.safe_load(text.split("---")[1])
+    assert frontmatter == {
+        "name": "add-scraper",
+        "description": "Use when: adding a scraper #domain.",
+    }
+    assert (root / ".claude/skills/add-scraper").is_symlink()
+    assert _run(root, "skills", "sync", "--check") == 0
+    assert "2 skill(s) in step for every harness (1 local)" in capsys.readouterr().err
+
+
+def test_new_refuses_an_existing_or_invalid_name(
+    graftkit_root: Callable[[str], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = graftkit_root(skills_root("claude", "codex"))
+    assert _new(root, "a") == 0
+    assert _new(root, "a") != 0
+    assert _new(root, "Bad") != 0
+    assert "already exists" in capsys.readouterr().err
+
+
+def test_status_sync_and_validate(
+    graftkit_root: Callable[[str], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = graftkit_root(skills_root("claude", "codex"))
+    assert _run(root, "skills", "status") == 0
+    assert "No skills" in capsys.readouterr().err
+    (root / ".agents/skills/bad").mkdir(parents=True)
+    _ = (root / ".agents/skills/bad/SKILL.md").write_text("---\nname: wrong\n---\nx\n")
+    _ = (root / ".agents/skills/fine").mkdir()
+    _ = (root / ".agents/skills/fine/SKILL.md").write_text(
+        "---\nname: fine\ndescription: d\nextra: 1\n---\nx\n"
+    )
+    (root / ".claude/skills/stray").mkdir(parents=True)
+
+    assert _run(root, "skills", "status") == 0
+    out = capsys.readouterr()
+    assert "out of step" in out.out
+    assert "2 error(s)" in out.out
+    assert "1 warning(s)" in out.out
+    assert "would create .claude/skills/bad" in out.err
+
+    assert _run(root, "skills", "sync", "--check") == 1
+    assert "link change(s) pending" in capsys.readouterr().err
+    assert not (root / ".claude/skills/bad").exists()
+
+    assert _run(root, "skills", "sync") == 1
+    err = capsys.readouterr().err
+    assert "linked .claude/skills/bad" in err
+    assert "stray entry or entries" in err
+    assert "2 skill error(s)" in err
+
+    assert _run(root, "skills", "validate") == 1
+    assert "must match the folder name" in capsys.readouterr().err
+    (root / ".agents/skills/bad/SKILL.md").unlink()
+    (root / ".agents/skills/bad").rmdir()
+    assert _run(root, "skills", "validate") == 0
+
+
+def test_skills_need_a_root_and_a_table(
+    graftkit_root: Callable[[str], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _run(None, "skills", "status") == 1
+    assert "inside a repository" in capsys.readouterr().err
+    assert _run(graftkit_root(CORE), "skills", "status") == 1
+    assert "no [skills] table" in capsys.readouterr().err
+
+
+def test_new_questions_document(
+    graftkit_root: Callable[[str], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _run(graftkit_root(skills_root("claude", "codex")), "skills", "new", "--questions") == 0
+    document = json.loads(capsys.readouterr().out)
+    assert [question["key"] for question in document["questions"]] == ["name", "description"]
+
+
+def test_duplicate_harness_is_rejected(graftkit_root: Callable[[str], Path]) -> None:
+    context = Context.load(graftkit_root(CORE + '[skills]\nharnesses = ["pi", "pi"]\n'))
+    assert "list each harness once" in context.problems[0]
+
+
+@pytest.mark.parametrize("description", ["true", "null", "123", "no"])
+def test_new_keeps_a_description_yaml_would_read_as_another_type(
+    graftkit_root: Callable[[str], Path], description: str
+) -> None:
+    root = graftkit_root(skills_root("claude", "codex"))
+    assert _new(root, "plain", description) == 0
+    text = (root / ".agents/skills/plain/SKILL.md").read_text()
+    assert yaml.safe_load(text.split("---")[1])["description"] == description
+    assert _run(root, "skills", "validate") == 0
+
 
 BASE = CORE + '\n[skills]\nharnesses = ["claude", "codex"]  # keep this comment\n'
+
+
 SHARED = '\n[skills.sources.shared]\nversion = "v1.0.0"\nbundles = ["common"]\n'
 
 
