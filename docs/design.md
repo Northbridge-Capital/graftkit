@@ -78,6 +78,10 @@ testing/       public test helpers and the pytest plugin
   GitHub whether a newer release exists. That is `skills update`, run on purpose.
 - **A vendor's `skills_path` is searched at any depth,** so vendors that group skills by plugin
   need one allow-list entry. A folder whose name is not a valid skill name is not a skill.
+- **Simple on purpose.** Vendors are downloaded one after another, and a stale lock re-resolves
+  every source rather than only the changed one. A root pins a few vendors, and archives are
+  cached by commit, so both are fast; parallel downloads or incremental resolution would earn
+  their complexity only for a root with many vendors where `sync` is measurably slow.
 - **Python extensions only.** The extension mechanism is Python entry points; another
   language's commands can be wrapped by a Python command.
 

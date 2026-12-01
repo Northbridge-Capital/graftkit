@@ -180,6 +180,7 @@ class SkillsWorkflow:
             if drifted:
                 problems.append(f"{len(drifted)} managed skill(s) differ from {LOCK_FILE}")
         elif stale or drifted or force:
+            # Re-resolves every source, not just the changed one: archives are cached by commit.
             resolution = self._resolve()
             changes = plan_install(root, lock, resolution, force=force)
             lock = self._install(lock, resolution, changes)

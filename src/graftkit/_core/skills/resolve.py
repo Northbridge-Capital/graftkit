@@ -23,8 +23,8 @@ from graftkit._core.skills.lock import Lock, LockedSource, fingerprint
 from graftkit._core.skills.spec import SKILL_FILE, is_valid_name
 
 LICENSES_DIR = ".agents/licenses"
-"""Where each vendor's licence files are kept, one folder per vendor."""
-LEGAL_PREFIXES = ("LICENSE", "LICENCE", "NOTICE", "COPYING")
+"""Where each vendor's license_files files are kept, one folder per vendor."""
+LICENSE_PREFIXES = ("LICENSE", "LICENCE", "NOTICE", "COPYING")
 
 
 class Wanted(FrozenModel):
@@ -39,7 +39,7 @@ class Resolution(FrozenModel):
     """Everything the sources say a root should hold."""
 
     skills: dict[str, Wanted] = Field(description="Wanted skills by name.")
-    legal: dict[str, dict[str, bytes]] = Field(description="Licence files by vendor name.")
+    licenses: dict[str, dict[str, bytes]] = Field(description="License files by vendor name.")
     lock: Lock = Field(description="The lock recording this resolution.")
 
 
@@ -50,7 +50,7 @@ def resolve(
     inputs = fingerprint(skills)
     source = skills.shared
     if source is None:
-        return Resolution(skills={}, legal={}, lock=Lock(inputs=inputs, sources={}))
+        return Resolution(skills={}, licenses={}, lock=Lock(inputs=inputs, sources={}))
     catalog = load_catalog(source, fetcher, core_version, settings)
     wanted: dict[str, Wanted] = {}
     locked: dict[str, LockedSource] = {}
@@ -64,9 +64,10 @@ def resolve(
         commit=catalog.commit,
         skills={name: wanted[name].hash for name in sorted(shared)},
     )
-    legal: dict[str, dict[str, bytes]] = {}
+    licenses: dict[str, dict[str, bytes]] = {}
+    # Sequential downloads: a root pins a few vendors, each fetched once per commit and cached.
     for vendor_name in sorted(set(bundled) | set(skills.vendors)):
-        entry, files, licence = _vendor(
+        entry, files, license_files = _vendor(
             vendor_name,
             catalog,
             skills.vendors.get(vendor_name),
@@ -83,13 +84,13 @@ def resolve(
                 )
             wanted[name] = Wanted(source=vendor_name, files=skill_files, hash=entry.skills[name])
         locked[vendor_name] = entry
-        legal[vendor_name] = licence
+        licenses[vendor_name] = license_files
     if GENERATED_SKILL in wanted:
         raise CliError(
             f"`{wanted[GENERATED_SKILL].source}` provides a skill named `{GENERATED_SKILL}`, the "
             f"name of the skill {CLI_NAME} generates; exclude it."
         )
-    return Resolution(skills=wanted, legal=legal, lock=Lock(inputs=inputs, sources=locked))
+    return Resolution(skills=wanted, licenses=licenses, lock=Lock(inputs=inputs, sources=locked))
 
 
 def load_catalog(
@@ -129,7 +130,7 @@ def _vendor(
     bundled: set[str],
     fetcher: Fetcher,
 ) -> tuple[LockedSource, dict[str, dict[str, bytes]], dict[str, bytes]]:
-    """Resolve one vendor: its lock entry, its skills' files and its licence files."""
+    """Resolve one vendor: its lock entry, its skills' files and its license_files files."""
     vendor: Vendor = catalog.vendor(name)
     if direct is not None:
         tag, pinned_by = direct.version, "repo"
@@ -153,10 +154,10 @@ def _vendor(
     reviewed_version = bundled and tag == vendor.version
     if reviewed_version:
         _verify_review(name, catalog, commit, {s: hashes[s] for s in sorted(bundled)})
-    licence = {
+    license_files = {
         path: data
         for path, data in upstream.items()
-        if "/" not in path and path.upper().startswith(LEGAL_PREFIXES)
+        if "/" not in path and path.upper().startswith(LICENSE_PREFIXES)
     }
     entry = LockedSource(
         repository=vendor.repository,
@@ -166,7 +167,7 @@ def _vendor(
         overrides=vendor.version if bundled and not reviewed_version else None,
         skills=hashes,
     )
-    return entry, files, licence
+    return entry, files, license_files
 
 
 # The spec ties a skill's name to its folder, so a folder with an invalid name is not a skill.
