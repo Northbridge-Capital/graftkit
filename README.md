@@ -117,7 +117,7 @@ architecture, and the API reference.
 ## Development
 
 Requires [uv](https://docs.astral.sh/uv/) and [just](https://github.com/casey/just). See
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[CONTRIBUTING.md](https://github.com/Northbridge-Capital/graftkit/blob/main/CONTRIBUTING.md).
 
 ```bash
 just sync   # install dependencies
