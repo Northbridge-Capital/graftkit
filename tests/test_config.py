@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from cli_interview_kit import CliError
 
-from graftkit.config import load_config
+from graftkit._core.config import load_config
 
 
 def test_extension_root(graftkit_root: Callable[[str], Path]) -> None:

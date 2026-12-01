@@ -2,6 +2,6 @@
 
 import sys
 
-from graftkit.launcher import main
+from graftkit._core.launcher import main
 
 sys.exit(main())

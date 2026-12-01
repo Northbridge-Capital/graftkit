@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 from cli_interview_kit import CliError
 
-from graftkit.context import Context
-from graftkit.extension import extension_commands, load_extension
-from graftkit.root import Repo
+from graftkit._core.context import Context
+from graftkit._core.extension import extension_commands, load_extension
+from graftkit._core.root import Repo
 
 from fake_sources import CORE
 

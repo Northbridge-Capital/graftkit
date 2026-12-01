@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 from cli_interview_kit import CliError
 
-from graftkit.skills import fetch
-from graftkit.skills.fetch import GitHubCLI, select_files
+from graftkit._core.skills import fetch
+from graftkit._core.skills.fetch import GitHubCLI, select_files
 
 SHA = "a" * 40
 

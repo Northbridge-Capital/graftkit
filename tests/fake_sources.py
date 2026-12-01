@@ -6,7 +6,7 @@ import json
 from collections.abc import Iterable, Mapping
 
 from graftkit import __version__
-from graftkit.skills.content import content_hash
+from graftkit._core.skills.content import content_hash
 from graftkit.testing import FakeGitHub
 
 VENDOR_REPO = "acme/agent-skills"

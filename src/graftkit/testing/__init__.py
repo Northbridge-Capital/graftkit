@@ -26,16 +26,16 @@ from typing import TYPE_CHECKING
 from cli_interview_kit import CliError
 from pydantic import Field
 
-from graftkit.conformance import check_extension
-from graftkit.context import Context
-from graftkit.extension import Extension
-from graftkit.identity import CONFIG_FILE, env_var
-from graftkit.launcher import DELEGATED_ENV, run_here
-from graftkit.models import FrozenModel
-from graftkit.root import ROOT_ENV, Repo
-from graftkit.settings import CONFIG_ENV, Settings
-from graftkit.skills.fetch import CACHE_ENV, Fetcher, select_files
-from graftkit.skills.publish import Publisher
+from graftkit._core.conformance import check_extension
+from graftkit._core.context import Context
+from graftkit._core.extension import Extension
+from graftkit._core.identity import CONFIG_FILE, env_var
+from graftkit._core.launcher import DELEGATED_ENV, run_here
+from graftkit._core.models import FrozenModel
+from graftkit._core.root import ROOT_ENV, Repo
+from graftkit._core.settings import CONFIG_ENV, Settings
+from graftkit._core.skills.fetch import CACHE_ENV, Fetcher, select_files
+from graftkit._core.skills.publish import Publisher
 
 if TYPE_CHECKING:
     import pytest

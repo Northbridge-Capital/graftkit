@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from graftkit.extension import ENTRY_POINT_GROUP
+from graftkit._core.extension import ENTRY_POINT_GROUP
 
 from fake_sources import CONTENT_REPOSITORY
 

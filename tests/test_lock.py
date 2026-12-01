@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from cli_interview_kit import CliError
 
-from graftkit.skills.lock import load_lock
+from graftkit._core.skills.lock import load_lock
 
 
 def test_invalid_lock(tmp_path: Path) -> None:

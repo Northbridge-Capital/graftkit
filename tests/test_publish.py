@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from cli_interview_kit import CliError
 
-from graftkit.skills import publish
-from graftkit.skills.publish import GhPublisher
+from graftkit._core.skills import publish
+from graftkit._core.skills.publish import GhPublisher
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
 

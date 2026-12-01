@@ -1,12 +1,6 @@
-"""The `graftkit` CLI: root-aware developer tooling and agent skill distribution.
+"""graftkit's public API: extensions, command declarations, and ``__version__``.
 
-This module is the public API for writing extensions, with ``graftkit.testing``.
-Everything else is internal and may change in any release. The public API follows semantic
-versioning: while the version is ``0.x``, a breaking change bumps the minor version.
-
-A repository adds commands by exposing an ``Extension`` as an entry point in the
-``graftkit.extensions`` group and naming it in the ``[cli]`` table of its
-``graftkit.toml``; ``graftkit extension new`` scaffolds the standard layout.
+``graftkit.testing`` is public too; ``graftkit._core`` is internal. Semantic versioning applies.
 """
 
 from importlib.metadata import version as _version
@@ -24,8 +18,8 @@ from cli_interview_kit import (
     when,
 )
 
-from graftkit.extension import Extension
-from graftkit.root import Repo
+from graftkit._core.extension import Extension
+from graftkit._core.root import Repo
 
 __version__ = _version("graftkit")
 

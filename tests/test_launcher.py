@@ -8,9 +8,10 @@ from typing import Any
 
 import pytest
 
-from graftkit import __version__, launcher
-from graftkit.launcher import DELEGATED_ENV, main
-from graftkit.root import ROOT_ENV
+from graftkit import __version__
+from graftkit._core import launcher
+from graftkit._core.launcher import DELEGATED_ENV, main
+from graftkit._core.root import ROOT_ENV
 
 
 class Recorder:

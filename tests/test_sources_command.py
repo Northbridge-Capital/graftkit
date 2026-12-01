@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from graftkit.context import Context
-from graftkit.launcher import run_here
+from graftkit._core.context import Context
+from graftkit._core.launcher import run_here
 from graftkit.testing import FakeGitHub
 
 from fake_sources import CORE, VENDOR_REPO, OfflineFetcher, content_release, standard

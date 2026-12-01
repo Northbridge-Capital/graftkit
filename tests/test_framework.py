@@ -12,9 +12,9 @@ import pytest
 from cli_interview_kit import CliError, Command
 
 from graftkit import Extension, Repo, __version__
-from graftkit.app import build_app
-from graftkit.conformance import check_commands, check_extension
-from graftkit.context import Context
+from graftkit._core.app import build_app
+from graftkit._core.conformance import check_commands, check_extension
+from graftkit._core.context import Context
 from graftkit.testing import Result, assert_conformant, run
 
 from fake_sources import CORE

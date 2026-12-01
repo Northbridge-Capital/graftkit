@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from graftkit.context import Context
-from graftkit.launcher import run_here
+from graftkit._core.context import Context
+from graftkit._core.launcher import run_here
 
 from fake_sources import CORE, OfflineFetcher
 
