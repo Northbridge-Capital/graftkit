@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from cli_interview_kit import CliError, Command, Interview, Invocation, Question
 
+from graftkit.agent import RUN
 from graftkit.conformance import check_extension
 from graftkit.context import Context
 from graftkit.identity import CLI_NAME
@@ -27,6 +28,7 @@ def command(context: Context) -> Command:
         subcommands=(
             Command(
                 name="new",
+                annotations=RUN,
                 help="Scaffold an extension with one example command and its tests.",
                 interview=Interview(
                     questions=(
@@ -54,6 +56,7 @@ def command(context: Context) -> Command:
             ),
             Command(
                 name="check",
+                annotations=RUN,
                 help="Check this root's extension against the command standard.",
                 run=lambda i: _check(context, i),
             ),

@@ -61,6 +61,30 @@ in every extension:
 - Top-level names avoid the core's: `init`, `skills`, `doctor`, `describe`, `extension`, `help`.
 - Every help text (commands, options, questions) is one sentence: it starts with a capital
   letter or a backtick, ends with a period, and fits in 80 characters.
+- `graftkit.*` annotations are known ones with valid values (see below).
+
+## Agent policy
+
+Every command tells coding agents whether they may run it themselves:
+
+```python
+Command(
+    name="status",
+    help="Show the bundle's deployment status.",
+    annotations={"graftkit.agent": "run"},  # an agent may run it
+    run=...,
+)
+```
+
+A command without the annotation is `hand-off`: an agent gives the user the exact command to
+run instead. Declare `run` for commands that are safe to run on the user's request (reads,
+checks, local scaffolding); leave deploys, releases and anything that changes shared state as
+`hand-off`. Consents still apply either way: an agent passes `--yes` only after the user agreed.
+
+`graftkit describe --json` reports each command's policy, and `graftkit skills sync` writes the
+`graftkit` skill: every command of the repository, core and extension, with what it does, its
+policy, and how to run it through `--questions`. `skills sync --check` fails when the commands
+change until the skill is regenerated.
 
 ## Testing
 

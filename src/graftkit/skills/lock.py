@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from graftkit import identity
 from graftkit.config import SkillsConfig
+from graftkit.skills.generate import GENERATED
 
 LOCK_VERSION = 1
 
@@ -53,10 +54,17 @@ class Lock(BaseModel):
     lock_version: int = Field(default=LOCK_VERSION, description="The lock format version.")
     inputs: str = Field(description="Fingerprint of the [skills.sources] table it was made for.")
     sources: dict[str, LockedSource] = Field(description="Installed skills by source name.")
+    generated: dict[str, str] = Field(
+        default_factory=dict, description="Content hash of each skill the tool generates."
+    )
 
     def owned(self) -> dict[str, str]:
-        """Return every installed skill with the source that owns it."""
+        """Return every skill a source installed, with that source."""
         return {skill: name for name, source in self.sources.items() for skill in source.skills}
+
+    def managed(self) -> dict[str, str]:
+        """Return every skill the tool owns, installed or generated, with its origin."""
+        return {**self.owned(), **dict.fromkeys(self.generated, GENERATED)}
 
 
 # Settings (such as ``content_repository``) are deliberately left out: they can differ per machine
@@ -90,7 +98,7 @@ def load_lock(root: Path) -> Lock | None:
 def save_lock(root: Path, lock: Lock | None) -> None:
     """Write the root's lock, or delete it when nothing is installed."""
     path = root / identity.LOCK_FILE
-    if lock is None or not lock.sources:
+    if lock is None or not (lock.sources or lock.generated):
         path.unlink(missing_ok=True)
         return
     _ = path.write_text(lock.model_dump_json(indent=2) + "\n", encoding="utf-8")

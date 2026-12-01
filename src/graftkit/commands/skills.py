@@ -17,13 +17,16 @@ from cli_interview_kit import (
 )
 from rich.table import Table
 
+from graftkit.agent import RUN
 from graftkit.config import SHARED
 from graftkit.context import Context
 from graftkit.identity import CLI_NAME
+from graftkit.skills.generate import generated_skill
 from graftkit.skills.harness import CANONICAL_DIR, HARNESSES
 from graftkit.skills.links import LinkPlan
 from graftkit.skills.spec import SKILL_FILE, Finding, is_valid_name
 from graftkit.workflows.content import promote, review
+from graftkit.workflows.describe import Catalog, describe
 from graftkit.workflows.skills import SkillsWorkflow, SyncReport
 
 _SOURCE = Option(dest="source", kind="positional", help=f"`{SHARED}`, or a vendor name.")
@@ -31,19 +34,21 @@ _SKILLS = Option(dest="skills", kind="positional", nargs="*", help="Skill names.
 _BUNDLE = Option(dest="bundle", kind="append", metavar="NAME", help="A shared bundle.")
 
 
-def command(context: Context) -> Command:
-    """Return the ``skills`` command group."""
+def command(context: Context, catalog: Catalog) -> Command:
+    """Return the ``skills`` command group; ``catalog`` feeds the generated skill."""
     return Command(
         name="skills",
         help="Manage this root's agent skills for every harness it serves.",
         subcommands=(
             Command(
                 name="status",
+                annotations=RUN,
                 help="Show every skill, where it comes from, and what needs attention.",
-                run=lambda i: _status(context, i),
+                run=lambda i: _status(context, catalog, i),
             ),
             Command(
                 name="sync",
+                annotations=RUN,
                 help="Install the sources' skills, link every skill for each harness, validate.",
                 options=(
                     Option(
@@ -59,7 +64,7 @@ def command(context: Context) -> Command:
                         help="Reinstall managed skills, replacing edits made by hand.",
                     ),
                 ),
-                run=lambda i: _sync(context, i),
+                run=lambda i: _sync(context, catalog, i),
             ),
             Command(
                 name="update",
@@ -78,10 +83,11 @@ def command(context: Context) -> Command:
                         help="Make the update on a new branch and open a pull request with it.",
                     ),
                 ),
-                run=lambda i: _update(context, i),
+                run=lambda i: _update(context, catalog, i),
             ),
             Command(
                 name="add",
+                annotations=RUN,
                 help="Add a source's skills or bundles to this root, then sync.",
                 options=(
                     _SOURCE,
@@ -89,13 +95,14 @@ def command(context: Context) -> Command:
                     _BUNDLE,
                     Option(dest="all", kind="switch", help="Every skill of a vendor."),
                 ),
-                run=lambda i: _add(context, i),
+                run=lambda i: _add(context, catalog, i),
             ),
             Command(
                 name="remove",
+                annotations=RUN,
                 help="Remove skills, bundles or a whole source from this root, then sync.",
                 options=(_SOURCE, _SKILLS, _BUNDLE),
-                run=lambda i: _remove(context, i),
+                run=lambda i: _remove(context, catalog, i),
             ),
             Command(
                 name="promote",
@@ -112,6 +119,7 @@ def command(context: Context) -> Command:
             ),
             Command(
                 name="review",
+                annotations=RUN,
                 help="In the content repository: pin bundled vendor skills, check the release.",
                 options=(
                     Option(
@@ -124,16 +132,19 @@ def command(context: Context) -> Command:
             ),
             Command(
                 name="vendors",
+                annotations=RUN,
                 help="List the allow-listed vendors at the pinned content release.",
-                run=lambda i: _vendors(context, i),
+                run=lambda i: _vendors(context, catalog, i),
             ),
             Command(
                 name="validate",
+                annotations=RUN,
                 help="Check this root's own skills against the Agent Skills specification.",
-                run=lambda i: _validate(context, i),
+                run=lambda i: _validate(context, catalog, i),
             ),
             Command(
                 name="new",
+                annotations=RUN,
                 help=f"Create a skill in {CANONICAL_DIR} and link it.",
                 interview=Interview(
                     questions=(
@@ -157,22 +168,24 @@ def command(context: Context) -> Command:
                         ),
                     )
                 ),
-                run=lambda i: _new(context, i),
+                run=lambda i: _new(context, catalog, i),
             ),
         ),
     )
 
 
-def _workflow(context: Context) -> SkillsWorkflow:
+def _workflow(context: Context, catalog: Catalog) -> SkillsWorkflow:
     """Return the workflow for the root, or explain why there is none."""
     if context.repo is None:
         raise CliError("Run this inside a repository with a valid graftkit.toml.")
-    return SkillsWorkflow(context.repo, context.github)
+    return SkillsWorkflow(
+        context.repo, context.github, lambda: generated_skill(describe(context, catalog()))
+    )
 
 
-def _status(context: Context, invocation: Invocation) -> None:
+def _status(context: Context, catalog: Catalog, invocation: Invocation) -> None:
     """Show every skill, its origin and state."""
-    status = _workflow(context).status()
+    status = _workflow(context, catalog).status()
     console = invocation.console
     served = ", ".join(HARNESSES[name].title for name in status.harnesses) or "none"
     console.print(f"Harnesses: {served}")
@@ -196,19 +209,19 @@ def _status(context: Context, invocation: Invocation) -> None:
     _render_links(console, status.links, applied=False)
 
 
-def _sync(context: Context, invocation: Invocation) -> None:
+def _sync(context: Context, catalog: Catalog, invocation: Invocation) -> None:
     """Sync the root, or check it is in step."""
-    report = _workflow(context).sync(
+    report = _workflow(context, catalog).sync(
         check=bool(invocation.options["check"]), force=bool(invocation.options["force"])
     )
     _render_sync(invocation.console, report)
 
 
-def _update(context: Context, invocation: Invocation) -> None:
+def _update(context: Context, catalog: Catalog, invocation: Invocation) -> None:
     """Move source pins forward and sync, or open the update as a pull request."""
     options = invocation.options
     publisher = context.publisher if options["pr"] else None
-    report = _workflow(context).update(options["source"], options["to"], publisher)
+    report = _workflow(context, catalog).update(options["source"], options["to"], publisher)
     for source, current, tag in report.moves:
         invocation.console.info(f"{source}: {current} -> {tag}")
     if report.sync is None:
@@ -250,25 +263,26 @@ def _review(context: Context, invocation: Invocation) -> None:
     invocation.console.success(f"vendors.lock {state}; the release passes review.")
 
 
-def _add(context: Context, invocation: Invocation) -> None:
+def _add(context: Context, catalog: Catalog, invocation: Invocation) -> None:
     """Add a source's skills or bundles, then sync."""
     options = invocation.options
-    report = _workflow(context).add(
+    report = _workflow(context, catalog).add(
         options["source"], options["skills"], options["bundle"], every=bool(options["all"])
     )
     _render_sync(invocation.console, report)
 
 
-def _remove(context: Context, invocation: Invocation) -> None:
+def _remove(context: Context, catalog: Catalog, invocation: Invocation) -> None:
     """Remove skills, bundles or a source, then sync."""
     options = invocation.options
-    report = _workflow(context).remove(options["source"], options["skills"], options["bundle"])
+    workflow = _workflow(context, catalog)
+    report = workflow.remove(options["source"], options["skills"], options["bundle"])
     _render_sync(invocation.console, report)
 
 
-def _vendors(context: Context, invocation: Invocation) -> None:
+def _vendors(context: Context, catalog: Catalog, invocation: Invocation) -> None:
     """List the allow-listed vendors."""
-    vendors = _workflow(context).vendors()
+    vendors = _workflow(context, catalog).vendors()
     table = Table("Vendor", "Repository", "Reviewed", "This root", "About")
     for row in vendors.rows:
         table.add_row(row.name, row.repository, row.reviewed or "—", row.use, row.description)
@@ -276,18 +290,18 @@ def _vendors(context: Context, invocation: Invocation) -> None:
     invocation.console.print(table)
 
 
-def _validate(context: Context, invocation: Invocation) -> None:
+def _validate(context: Context, catalog: Catalog, invocation: Invocation) -> None:
     """Check the root's own skills against the specification."""
-    findings = _workflow(context).validate()
+    findings = _workflow(context, catalog).validate()
     if errors := _render_findings(invocation.console, findings):
         raise CliError(f"{errors} skill error(s).")
     invocation.console.success(f"{len(findings)} local skill(s) valid.")
 
 
-def _new(context: Context, invocation: Invocation) -> None:
+def _new(context: Context, catalog: Catalog, invocation: Invocation) -> None:
     """Create a local skill."""
     name: str = invocation.answers["name"]
-    links = _workflow(context).new(name, str(invocation.answers["description"]))
+    links = _workflow(context, catalog).new(name, str(invocation.answers["description"]))
     invocation.console.success(f"Created {CANONICAL_DIR}/{name}/{SKILL_FILE}.")
     _render_links(invocation.console, links, applied=True)
 
