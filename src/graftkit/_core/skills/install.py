@@ -90,7 +90,7 @@ def plan_install(
 def apply_install(
     root: Path, lock: Lock | None, resolution: Resolution, changes: list[SkillChange]
 ) -> None:
-    """Write the planned changes and the vendors' licence files."""
+    """Write the planned changes and the vendors' license_files files."""
     for change in changes:
         folder = root / CANONICAL_DIR / change.name
         if change.kind == "remove":
@@ -98,9 +98,9 @@ def apply_install(
         else:
             write_folder(folder, resolution.skills[change.name].files)
     previous: set[str] = set(lock.sources) if lock else set()
-    for vendor in sorted(previous - set(resolution.legal)):
+    for vendor in sorted(previous - set(resolution.licenses)):
         remove_folder(root / LICENSES_DIR / vendor)
-    for vendor, files in sorted(resolution.legal.items()):
+    for vendor, files in sorted(resolution.licenses.items()):
         folder = root / LICENSES_DIR / vendor
         if read_folder(folder) != files:
             write_folder(folder, files)

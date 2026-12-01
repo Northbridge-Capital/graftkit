@@ -53,11 +53,35 @@ against the **lowest** dependency versions that `pyproject.toml` allows, and a b
 
 ## Design rules
 
-- **Lean.** Keep the dependency list short; adding a new one needs a real case, not "might be
-  useful later." Delete rather than deprecate, and no options kept "just in case".
-- **One source of truth.** No logic or constant maintained in two places.
-- **Docs move with the code.** README, docstrings, comments and `CHANGELOG.md` (under
-  `[Unreleased]`) must be correct in the same pull request.
+Every change, a feature as much as a refactor, meets these five requirements:
+
+1. **Root cause.** Ask what makes the problem exist, then restructure it. Never wrap, shim or
+   layer an abstraction around a symptom.
+2. **Lean.** Delete, don't deprecate. No backwards-compatibility branches, dead code, or
+   options kept "just in case"; an option that only ever takes one value becomes a constant.
+3. **Single source of truth.** No logic or constant lives in two places; consumers derive. If two
+   artifacts must agree, derive one from the other, or add a test that checks they match.
+4. **Reuse without speculation.** Factor out logic used more than once. Don't extract
+   single-use code, and don't add extension points nothing uses yet.
+5. **Docs move with the code.** Docstrings, the README, `docs/` and `CHANGELOG.md` (under
+   `[Unreleased]`) are correct in the same pull request; a deliberate trade-off is recorded
+   where it is made.
+
+**Code style**
+
+- **Native first:** use the standard library or a dependency already in use before writing it.
+- **Simple, but production-like:** no async or threads without a measured need. Validate what
+  external systems return, fail loudly, and never let a partial result pass as complete.
+- **Pydantic for data, never dataclasses:** value objects subclass `FrozenModel` (frozen,
+  unknown fields rejected) and change through its validated `replaced()`. Plain classes hold
+  behaviour only.
+- **Precise types:** `mypy --strict` on everything. `Any` only for genuinely dynamic values,
+  `object` for values passed through, `Literal` aliases declared once, and `cast` as a last
+  resort: narrow the type at its source instead.
+- **One name per concept** across modules, files and commands; no `utils.py`.
+
+**graftkit's own rules**
+
 - **Never print or log credentials.**
 - **Follow the core's own layout and standard.** Declarations in `commands/`, logic in
   `workflows/`; every core command passes the same conformance checks as an extension
@@ -66,6 +90,10 @@ against the **lowest** dependency versions that `pyproject.toml` allows, and a b
   publisher); tests pass fakes rather than patching module globals.
 - **The public API is a promise.** It is what `docs/api.rst` lists; changing it is a changelog
   entry, and breaking it bumps the minor version.
+
+**Testing:** a behaviour change comes with a test that pins it, in the same commit. Test your
+code, not its dependencies. Run what you touched locally (`just lint`, the tests for that area);
+`just test` runs the whole suite in parallel with the coverage gate, as CI does.
 
 ## Docstrings and comments
 
