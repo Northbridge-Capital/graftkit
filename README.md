@@ -1,8 +1,8 @@
 # graftkit
 
 [![CI](https://github.com/Northbridge-Capital/graftkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Northbridge-Capital/graftkit/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/graftkit?style=flat)](https://pypi.org/project/graftkit/)
-[![Python](https://img.shields.io/pypi/pyversions/graftkit?style=flat)](https://pypi.org/project/graftkit/)
+[![PyPI](https://img.shields.io/pypi/v/graftkit?style=flat&cacheSeconds=3600)](https://pypi.org/project/graftkit/)
+[![Python](https://img.shields.io/pypi/pyversions/graftkit?style=flat&cacheSeconds=3600)](https://pypi.org/project/graftkit/)
 [![Docs](https://img.shields.io/badge/docs-latest-blue)](https://northbridge-capital.github.io/graftkit/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/Northbridge-Capital/graftkit/blob/main/LICENSE)
 
