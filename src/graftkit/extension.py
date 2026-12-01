@@ -14,18 +14,28 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from importlib.metadata import EntryPoint, entry_points
+from types import ModuleType
 from typing import cast
 
 from cli_interview_kit import CliError, Command
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from graftkit import commands as core_commands
+from graftkit.errors import one_line
+from graftkit.identity import CLI_NAME
 from graftkit.patterns import NAME
 from graftkit.root import Repo
 
-ENTRY_POINT_GROUP = "graftkit.extensions"
-RESERVED = frozenset({"init", "skills", "doctor", "describe", "extension", "help"})
+ENTRY_POINT_GROUP = f"{CLI_NAME}.extensions"
+"""The entry point group an extension is published in."""
+
+# The core follows its own standard, one module per command named after it, so its command names
+# are its modules' names; ``help`` is argparse's.
+RESERVED = frozenset(
+    {info.name for info in pkgutil.iter_modules(core_commands.__path__)} | {"help"}
+)
 """Top-level command names that belong to the core in every repository."""
 
 CommandFactory = Callable[[Repo], Command]
@@ -86,20 +96,25 @@ class Extension(BaseModel):
 
 def command_modules(package: str) -> list[tuple[str, CommandFactory]]:
     """Return each command module of a package with its ``command`` factory."""
-    try:
-        imported = importlib.import_module(package)
-    except ImportError as error:
-        raise CliError(f"Cannot import the commands package `{package}`: {error}.") from error
+    imported = _import(package)
     found: list[tuple[str, CommandFactory]] = []
     for info in sorted(pkgutil.iter_modules(imported.__path__), key=lambda info: info.name):
         if info.name.startswith("_"):
             continue
-        module = importlib.import_module(f"{package}.{info.name}")
+        module = _import(f"{package}.{info.name}")
         factory: object = getattr(module, "command", None)
         if not callable(factory):
             raise CliError(f"`{package}.{info.name}` defines no `command(repo)` function.")
         found.append((info.name, cast("CommandFactory", factory)))
     return found
+
+
+def _import(module: str) -> ModuleType:
+    """Import a module of an extension, turning its failure into a ``CliError``."""
+    try:
+        return importlib.import_module(module)
+    except (ImportError, SyntaxError) as error:
+        raise CliError(f"Cannot import `{module}`: {error}.") from error
 
 
 def load_extension(name: str) -> Extension:
@@ -125,15 +140,20 @@ def load_extension(name: str) -> Extension:
     return extension
 
 
-def reserved_clashes(names: Iterable[str]) -> list[str]:
-    """Return the names, among top-level command names, that the core reserves."""
-    return sorted(set(names) & RESERVED)
-
-
 def extension_commands(extension: Extension, repo: Repo) -> tuple[Command, ...]:
-    """Return an extension's commands for a root, refusing any reserved name."""
-    commands = extension.commands(repo)
-    if clashes := reserved_clashes(command.name for command in commands):
+    """Return an extension's commands for a root; refuse invalid, duplicate or reserved ones."""
+    try:
+        commands = extension.commands(repo)
+    except ValidationError as error:
+        raise CliError(
+            f"Extension `{extension.name}` declares an invalid command: {one_line(error)}."
+        ) from error
+    names = [command.name for command in commands]
+    if duplicated := sorted({name for name in names if names.count(name) > 1}):
+        raise CliError(
+            f"Extension `{extension.name}` declares commands twice: {', '.join(duplicated)}."
+        )
+    if clashes := sorted(set(names) & RESERVED):
         raise CliError(
             f"Extension `{extension.name}` uses names the core reserves: {', '.join(clashes)}."
         )

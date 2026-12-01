@@ -12,7 +12,7 @@ from cli_interview_kit import CliError, Command, Interview, Invocation, Question
 
 from graftkit.agent import RUN
 from graftkit.context import Context
-from graftkit.identity import CLI_NAME
+from graftkit.identity import CLI_NAME, CONFIG_FILE
 from graftkit.patterns import REPOSITORY
 from graftkit.skills.harness import HARNESSES
 from graftkit.workflows.init import init
@@ -24,7 +24,7 @@ def command(context: Context) -> Command:
     return Command(
         name="init",
         annotations=RUN,
-        help="Make the current folder a root: graftkit.toml, settings and a CI check.",
+        help=f"Make the current folder a root: {CONFIG_FILE}, settings and a CI check.",
         interview=Interview(
             questions=(
                 Question(
@@ -58,23 +58,19 @@ def command(context: Context) -> Command:
     )
 
 
-def _repository(value: str) -> str:
-    """Validate an ``owner/name`` repository."""
+def _optional_repository(value: str) -> str:
+    """Validate an ``owner/name`` repository, allowing blank for none."""
     repository = value.strip()
-    if not re.fullmatch(REPOSITORY, repository):
+    if repository and not re.fullmatch(REPOSITORY, repository):
         raise ValueError("Use `owner/name`.")
     return repository
 
 
-def _optional_repository(value: str) -> str:
-    """Validate a repository, allowing blank for none."""
-    return _repository(value) if value.strip() else ""
-
-
 def _init(context: Context, invocation: Invocation) -> None:
     """Make the current folder a root."""
+    # One root per repository: nested roots are not supported.
     if context.root is not None:
-        raise CliError(f"{context.root} is already a root.")
+        raise CliError(f"This folder is inside the root {context.root}; it cannot hold another.")
     answers = invocation.answers
     written = init(
         Path.cwd(),

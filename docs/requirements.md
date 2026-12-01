@@ -1,0 +1,88 @@
+# Requirements
+
+What this project must do, the conditions it works under, and what it deliberately does not do.
+Each requirement says where it is verified, so a change that breaks one fails a test, not a user.
+
+## Purpose
+
+Give an organisation **one command-line core for every repository**, which each repository
+extends with its own commands, and **distribute agent skills** to every repository and every
+coding-agent harness from three origins: the organisation's shared skills, allow-listed vendors,
+and the repository's own. People, CI and AI agents use the same commands.
+
+## Functional requirements
+
+### The launcher
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| F1 | `graftkit` finds the nearest `graftkit.toml` at or above the working folder (or `--root`, `GRAFTKIT_ROOT`); outside any root, only the global commands run. | `test_finds_nearest_root_from_a_subfolder`, `test_explicit_root_wins_over_environment`, `test_outside_a_root_runs_the_global_commands` |
+| F2 | A root pinning `[cli] core` runs exactly that version from PyPI through `uvx`; a root with an extension runs in its own environment through `uv run`; a delegated run never delegates again. | `test_core_root_pinned_elsewhere_delegates_to_uvx`, `test_extension_root_delegates_to_its_environment`, `test_never_delegates_twice` |
+| F3 | A broken `graftkit.toml` or extension does not stop the core: its commands, `doctor` included, still run and report the problem. | `test_invalid_config_runs_here_with_a_warning`, `test_broken_extension`, `test_doctor_fails_on_a_broken_root` |
+
+### Extensions and the command standard
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| F4 | A repository adds commands as an `Extension` entry point named in `[cli] extension`; its commands receive the `Repo`, never compute the root. | `test_extension_commands_receive_the_repo`, `test_from_package_collects_one_command_per_module` |
+| F5 | Every command, core and extension, follows one mechanical standard (names, help texts, module per command, annotations), checked by `extension check`, `doctor` and each extension's tests. | `test_core_commands_follow_the_standard`, `test_rules`, `test_extension_check` |
+| F6 | `extension new` scaffolds a working extension that passes its own tests and the standard, and changes nothing if any file exists or `pyproject.toml` is unusable. | `test_extension_new_scaffolds_a_working_conformant_extension`, `test_extension_new_checks_pyproject_before_writing` |
+
+### Skills
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| F7 | Every skill lives in `.agents/skills/<name>`; each harness that does not read that folder gets one relative link per skill, and stray entries are reported, never touched. | `test_create_then_in_step`, `test_native_harnesses_need_no_links`, `test_strays_are_reported_not_touched` |
+| F8 | Only skills a lock entry owns are written or deleted; a folder the lock does not own is the repository's own and is never overwritten; a managed skill edited by hand is replaced only with `--force`. | `test_add_remove_and_local_skills_survive`, `test_local_skill_with_a_source_name_is_never_overwritten`, `test_drift_is_caught_and_only_force_replaces_edits` |
+| F9 | Vendor skills come only from the content release's allow-list; bundled ones must match the commit and content hash the release reviewed, so a moved tag or changed content fails before anything is written. | `test_resolution_errors`, `test_moved_tag_fails`, `test_changed_content_fails` |
+| F10 | `skills sync --check` is offline and fails on a stale lock, drifted skills, pending links, an out-of-date generated skill or invalid local skills. | `test_sync_installs_locks_links_and_then_checks_offline`, `test_stale_lock_fails_check`, `test_check_notices_changed_commands_and_sync_rebuilds_offline` |
+| F11 | Editing the sources (`add`, `remove`, `update`) resolves and plans before writing; a failure leaves `graftkit.toml` unchanged. `update --pr` leaves the checkout as it was if anything fails. | `test_invalid_edit_restores_the_file`, `test_a_failed_update_pr_leaves_the_checkout_as_it_was` |
+| F12 | In the content repository, `skills review` pins every bundled vendor skill in `vendors.lock` and checks the release; `skills promote` proposes a skill to it as a pull request that would pass review. | `test_review_pins_bundled_vendor_skills`, `test_promote_a_local_skill`, `test_promote_a_vendor_skill` |
+
+### Agents
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| F13 | `describe --json` lists every command of the root, core and extension, with its options, questions and agent policy, as a versioned document. | `test_describe_matches_the_snapshot`, `test_describe_json_lists_core_and_extension_commands` |
+| F14 | A command is `hand-off` unless it declares `graftkit.agent = "run"`; an unknown `graftkit.*` annotation or value breaks the standard. | `test_policy_defaults_to_hand_off`, `test_conformance_rejects_bad_annotations` |
+| F15 | `skills sync` writes the generated `graftkit` skill from the root's commands, rebuilds it offline when they change, and never mistakes it for, or overwrites, a local skill. | `test_sync_generates_a_skill_of_the_root_commands`, `test_a_local_skill_with_the_generated_name_is_refused`, `test_the_generated_skill_matches_the_snapshot` |
+
+## Non-functional requirements
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| N1 | Works on macOS, Linux and Windows; Python 3.11 and newer. | CI matrix (3 OSes × Python 3.11, 3.14) |
+| N2 | The declared dependency lower bounds work, not just the locked versions. | CI `test-lowest` |
+| N3 | Five runtime dependencies only: cli-interview-kit, packaging, pydantic, pyyaml and tomlkit. Another needs a strong case. | Review (`pyproject.toml`) |
+| N4 | GitHub is reached only through the GitHub CLI; graftkit never reads, stores or prints a token. | `test_answers_through_gh_api`, review |
+| N5 | The package builds, renders on PyPI and imports from a clean environment; it is typed (`py.typed`). | CI `build` (`twine check --strict`) |
+| N6 | 95% or more test coverage; warnings in tests are errors. | CI `test` |
+| N7 | Source passes strict type checking; workflows pass `actionlint` and `zizmor`; actions are pinned to commit SHAs. | CI `lint` |
+| N8 | The API reference is generated from the docstrings, builds without warnings, and lists every public name; every module follows the docstring convention. | CI `docs`, `tests/test_api_reference.py`, `tests/test_docstrings.py` |
+
+## Environment and constraints
+
+- **Tools:** [uv](https://docs.astral.sh/uv/) runs pinned versions and extensions; `git` and the
+  [GitHub CLI](https://cli.github.com/) (`gh auth login`) are needed for skills from GitHub and
+  for pull requests. `graftkit doctor` checks all three.
+- **Harnesses:** any harness that reads `.agents/skills`, or one listed in the harness table,
+  which links each skill where it reads. Agents need only a shell to use `--questions` and
+  `describe --json`.
+- **Windows:** skill links are symbolic links, so Windows needs `core.symlinks` (developer mode).
+- **Repository rules** (managed outside this repo): a code owner must approve every pull
+  request, merges are squash-only, `ci-required` must pass, and tags matching `v*` are
+  protected. Releases are tags on `main`, published to PyPI and as a GitHub Release (see
+  CONTRIBUTING.md).
+
+## Out of scope
+
+Nested roots (one `graftkit.toml` per repository); skill hosts other than GitHub; extensions in
+languages other than Python; user-level skill installs (`~/.agents/skills`); a harness plugin
+marketplace. Each can be proposed in an issue.
+
+## Verification status
+
+Every requirement above is covered by the test suite and CI. GitHub is replaced by an in-memory
+fake (`graftkit.testing.FakeGitHub`) in the tests; the real `gh` and `git` calls are tested
+against a local repository, and `skills review` was also run against the real vendor
+repositories.

@@ -21,7 +21,7 @@ CORE = '[cli]\ncore = "0.1.0"\n'
 
 
 def test_core_commands_follow_the_standard() -> None:
-    assert check_commands(build_app(Context.load(None)).commands, top_level_reserved=False) == []
+    assert check_commands(build_app(Context.load(None)).commands) == []
 
 
 @pytest.mark.parametrize(
@@ -31,7 +31,6 @@ def test_core_commands_follow_the_standard() -> None:
         (Command(name="a", help="no capital.", run=lambda i: None), "capital letter"),
         (Command(name="a", help="No period", run=lambda i: None), "end with a period"),
         (Command(name="a", help="L" + "o" * 80 + ".", run=lambda i: None), "the limit is 80"),
-        (Command(name="doctor", help="Mine.", run=lambda i: None), "reserved"),
     ],
 )
 def test_rules(command: Command, problem: str) -> None:
@@ -39,7 +38,7 @@ def test_rules(command: Command, problem: str) -> None:
     assert any(problem in message for message in problems), problems
 
 
-def test_duplicates_and_nested_options() -> None:
+def test_nested_options_are_checked() -> None:
     from cli_interview_kit import Option
 
     leaf = Command(
@@ -49,9 +48,36 @@ def test_duplicates_and_nested_options() -> None:
         run=lambda i: None,
     )
     group = Command(name="a", help="A group.", subcommands=(leaf,))
-    problems = check_commands([group, group])
-    assert "duplicate top-level commands: a" in problems
-    assert any("`a leaf` option `x`" in message for message in problems)
+    assert any("`a leaf` option `x`" in message for message in check_commands([group]))
+
+
+def _broken(make: Callable[[], tuple[Command, ...]]) -> Extension:
+    return Extension(name="broken", commands=lambda repo: make())
+
+
+@pytest.mark.parametrize(
+    ("make", "problem"),
+    [
+        (
+            lambda: (Command(name="x", help="X.", run=lambda i: None),) * 2,
+            "declares commands twice: x",
+        ),
+        (
+            lambda: (Command(name="doctor", help="Mine.", run=lambda i: None),),
+            "uses names the core reserves: doctor",
+        ),
+        (lambda: (Command(name="x", help="X."),), "declares an invalid command"),
+    ],
+)
+def test_a_broken_extension_is_reported_and_the_core_still_runs(
+    make: Callable[[], tuple[Command, ...]], problem: str, make_root: Callable[[str], Path]
+) -> None:
+    root = make_root('[cli]\nextension = "broken"\n')
+    extension = _broken(make)
+    assert any(problem in message for message in check_extension(extension, Repo.load(root)))
+    result = run(root, "doctor", extension=extension)
+    assert result.code == 1
+    assert problem in result.out + result.err
 
 
 def _package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, modules: dict[str, str]) -> str:
@@ -109,7 +135,7 @@ def test_from_package_errors(
     assert (
         "defines no `command" in check_extension(Extension.from_package("acme", package), repo)[0]
     )
-    with pytest.raises(CliError, match="Cannot import the commands package"):
+    with pytest.raises(CliError, match="Cannot import `"):
         _ = Extension.from_package("acme", "nb_missing_package.commands").commands(repo)
     empty = Extension(name="acme", commands=lambda repo: ())
     assert check_extension(empty, repo) == ["extension `acme` has no commands"]

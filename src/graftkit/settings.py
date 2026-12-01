@@ -25,7 +25,7 @@ from cli_interview_kit import CliError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from graftkit.errors import one_line
-from graftkit.identity import env_var, user_folder
+from graftkit.identity import CONFIG_FILE, env_var, user_folder
 from graftkit.patterns import REPOSITORY
 
 CONFIG_ENV = env_var("CONFIG")
@@ -48,7 +48,7 @@ class Settings(BaseModel):
         if not isinstance(value, str):
             raise CliError(
                 f'The setting `{name}` is not set. Add `{name} = "owner/name"` under '
-                f"[settings] in graftkit.toml, or to {user_config_path()}, or set "
+                f"[settings] in {CONFIG_FILE}, or to {user_config_path()}, or set "
                 f"{env_var(name)}."
             )
         return value
@@ -66,7 +66,7 @@ def load_settings(root_settings: Mapping[str, Any] | None = None) -> Settings:
     merged: dict[str, Any] = {}
     for where, layer in (
         (str(user_config_path()), _user_config()),
-        ("[settings] in graftkit.toml", dict(root_settings or {})),
+        (f"[settings] in {CONFIG_FILE}", dict(root_settings or {})),
         ("the environment", _environment()),
     ):
         try:

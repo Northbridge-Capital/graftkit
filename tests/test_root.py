@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from cli_interview_kit import CliError
 
 from graftkit.root import ROOT_ENV, Repo, find_root, locate
 
@@ -32,7 +33,7 @@ def test_explicit_root_wins_over_environment(
 
 
 def test_named_root_without_config(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError, match=r"has no graftkit\.toml"):
+    with pytest.raises(CliError, match=r"has no graftkit\.toml"):
         _ = locate(tmp_path, tmp_path)
 
 

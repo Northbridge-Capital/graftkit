@@ -17,9 +17,14 @@ classifiers = [
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Typing :: Typed",
   "Environment :: Console",
   "Topic :: Software Development :: Build Tools",
+  "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
 keywords = ["cli", "agent-skills", "ai-agents", "coding-agents", "claude-code", "codex"]
 dependencies = [
@@ -60,6 +65,9 @@ docs = [
     "sphinx-copybutton>=0.5.2",
     "sphinxext-opengraph>=0.13.0",
 ]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "docs", "CHANGELOG.md", "README.md", "LICENSE"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/graftkit"]

@@ -1,23 +1,39 @@
 name: Bug report
-description: Report a problem with this package
+description: Something does not work as documented
 labels: [bug]
 body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the full output, run with `--debug` if there was an unexpected error. Never paste tokens, credentials or private data.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Command line and the relevant part of graftkit.toml
+      description: The smallest setup that reproduces it. For an extension, include the command's declaration.
+      render: toml
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of graftkit?
+      options:
+        - The launcher (finding the root, running the pinned version)
+        - Extensions and the command standard
+        - Skills (sources, lock, links, sync)
+        - The content repository (review, promote)
+        - Agents (describe, the generated skill, agent policy)
+        - Something else (install, docs, errors)
+    validations:
+      required: true
   - type: input
-    id: version
+    id: versions
     attributes:
-      label: Version
-      description: Output of `pip show graftkit`, or the tag/commit you're on.
+      label: Versions and platform
+      description: "Output of `graftkit --version` and `graftkit doctor` (uv, git and gh), plus your OS."
     validations:
       required: true
-  - type: textarea
-    id: what-happened
-    attributes:
-      label: What happened?
-      description: What you expected instead, and the smallest steps to reproduce.
-    validations:
-      required: true
-  - type: textarea
-    id: logs
-    attributes:
-      label: Relevant output
-      render: shell

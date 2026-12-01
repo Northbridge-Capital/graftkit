@@ -18,7 +18,7 @@ from tomlkit.items import Table as TomlTable
 
 from graftkit import __version__
 from graftkit.config import SHARED, SkillsConfig
-from graftkit.identity import CLI_NAME, CONFIG_FILE
+from graftkit.identity import CLI_NAME, CONFIG_FILE, LOCK_FILE
 from graftkit.root import Repo
 from graftkit.skills.content import content_hash, read_folder, write_folder
 from graftkit.skills.edit import child_table, edit_sources, names, set_names
@@ -180,9 +180,9 @@ class SkillsWorkflow:
         changes: list[SkillChange] = []
         if check:
             if stale:
-                problems.append("graftkit.lock is out of date with graftkit.toml")
+                problems.append(f"{LOCK_FILE} is out of date with {CONFIG_FILE}")
             if drifted:
-                problems.append(f"{len(drifted)} managed skill(s) differ from graftkit.lock")
+                problems.append(f"{len(drifted)} managed skill(s) differ from {LOCK_FILE}")
         elif stale or drifted or force:
             resolution = self._resolve()
             changes = plan_install(root, lock, resolution, force=force)
@@ -404,7 +404,7 @@ class SkillsWorkflow:
             changes = plan_install(edited.repo.root, lock, resolution)
         except CliError as error:
             _ = path.write_text(original, encoding="utf-8")
-            raise CliError(f"{error} graftkit.toml is unchanged.") from error
+            raise CliError(f"{error} {CONFIG_FILE} is unchanged.") from error
         _ = edited._install(lock, resolution, changes)
         report = edited.sync()
         return report.model_copy(update={"changes": tuple(changes)})
@@ -549,7 +549,7 @@ def _skills_table(repo: Repo) -> SkillsConfig:
     """Return the root's skills table, or explain how to add one."""
     if repo.config.skills is None:
         raise CliError(
-            "graftkit.toml has no [skills] table; add one, for example "
+            f"{CONFIG_FILE} has no [skills] table; add one, for example "
             '`[skills]` with `harnesses = ["claude", "codex"]`.'
         )
     return repo.config.skills

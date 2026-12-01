@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from cli_interview_kit import CliError
 from pydantic import BaseModel, ConfigDict
 
 from graftkit.config import Config, load_config
@@ -73,6 +74,6 @@ def locate(cwd: Path, explicit: Path | None = None) -> Path | None:
     if named:
         root = Path(named).resolve()
         if not (root / CONFIG_FILE).is_file():
-            raise FileNotFoundError(f"{root} has no {CONFIG_FILE}.")
+            raise CliError(f"{root} has no {CONFIG_FILE}.")
         return root
     return find_root(cwd)

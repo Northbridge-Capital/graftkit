@@ -23,11 +23,10 @@ from pydantic import (
 
 from graftkit import identity
 from graftkit.errors import one_line
-from graftkit.patterns import NAME, QUALIFIED, TAG
+from graftkit.patterns import NAME, QUALIFIED, TAG, VERSION
 from graftkit.settings import Settings
 from graftkit.skills.harness import HarnessName
 
-CORE_PATTERN = r"^\d+\.\d+\.\d+$"
 SHARED = "shared"
 """The source name of the content repository: shared skills, bundles and the allow-list."""
 
@@ -52,7 +51,7 @@ class CliConfig(_Frozen):
     )
     core: str | None = Field(
         default=None,
-        pattern=CORE_PATTERN,
+        pattern=VERSION,
         description="The exact core version on PyPI (``0.1.0``), for a root without an extension.",
     )
 
@@ -146,8 +145,8 @@ class SkillsConfig(_Frozen):
         }
 
     @model_validator(mode="after")
-    def _unique(self) -> SkillsConfig:
-        """Reject a harness listed twice, and vendors without the allow-list."""
+    def _consistent(self) -> SkillsConfig:
+        """Reject a repeated harness, an invalid source name, and vendors without the shared one."""
         if len(set(self.harnesses)) != len(self.harnesses):
             raise ValueError("list each harness once")
         vendors = [name for name in self.sources if name != SHARED]

@@ -21,7 +21,7 @@ from collections.abc import Iterable, Iterator
 from cli_interview_kit import CliError, Command
 
 from graftkit.agent import annotation_problems
-from graftkit.extension import Extension, command_modules, reserved_clashes
+from graftkit.extension import Extension, command_modules, extension_commands
 from graftkit.patterns import NAME
 from graftkit.root import Repo
 
@@ -29,24 +29,15 @@ HELP_MAX = 80
 _NAME = re.compile(NAME)
 
 
-def check_commands(commands: Iterable[Command], *, top_level_reserved: bool = True) -> list[str]:
-    """Return every rule a set of top-level commands breaks."""
-    problems: list[str] = []
-    commands = list(commands)
-    names = [command.name for command in commands]
-    if duplicated := sorted({name for name in names if names.count(name) > 1}):
-        problems.append(f"duplicate top-level commands: {', '.join(duplicated)}")
-    if top_level_reserved and (clashes := reserved_clashes(names)):
-        problems.append(f"reserved top-level names: {', '.join(clashes)}")
-    for command in commands:
-        problems.extend(_check(command, (command.name,)))
-    return problems
+def check_commands(commands: Iterable[Command]) -> list[str]:
+    """Return every rule a set of top-level commands, and everything under them, breaks."""
+    return [problem for command in commands for problem in _check(command, (command.name,))]
 
 
 def check_extension(extension: Extension, repo: Repo) -> list[str]:
     """Return every rule an extension breaks."""
     try:
-        commands = extension.commands(repo)
+        commands = extension_commands(extension, repo)
     except CliError as error:
         return [str(error)]
     problems = check_commands(commands)
