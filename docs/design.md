@@ -19,6 +19,9 @@ the core commands still run, and `doctor` reports it.
 
 ## Modules
 
+The public API is `graftkit` and `graftkit.testing`; everything else lives in the private
+`graftkit._core` package and may change in any release.
+
 ```
 launcher       find the root, run the pinned version, never twice
 context        what the core knows before any command runs: root, extension, settings, GitHub

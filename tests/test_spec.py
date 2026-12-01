@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from graftkit.skills.spec import check_skill, is_valid_name
+from graftkit._core.skills.spec import check_skill, is_valid_name
 
 
 def _skill(parent: Path, name: str, text: str, files: tuple[str, ...] = ()) -> Path:

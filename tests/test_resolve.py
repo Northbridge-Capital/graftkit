@@ -5,10 +5,10 @@ from collections.abc import Mapping
 import pytest
 from cli_interview_kit import CliError
 
-from graftkit.config import SkillsConfig
-from graftkit.settings import Settings
-from graftkit.skills.resolve import Resolution, upstream_skills
-from graftkit.skills.resolve import resolve as _resolve
+from graftkit._core.config import SkillsConfig
+from graftkit._core.settings import Settings
+from graftkit._core.skills.resolve import Resolution, upstream_skills
+from graftkit._core.skills.resolve import resolve as _resolve
 from graftkit.testing import FakeGitHub
 
 from fake_sources import VENDOR_REPO, content_release, standard, vendor_release

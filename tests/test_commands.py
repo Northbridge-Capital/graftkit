@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from graftkit import __version__
+from graftkit._core.workflows import doctor as doctor_workflow
 from graftkit.testing import run
-from graftkit.workflows import doctor as doctor_workflow
 
 from fake_sources import CORE
 

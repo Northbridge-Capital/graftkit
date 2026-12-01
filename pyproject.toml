@@ -36,7 +36,7 @@ dependencies = [
 ]
 
 [project.scripts]
-graftkit = "graftkit.launcher:main"
+graftkit = "graftkit._core.launcher:main"
 
 [project.entry-points.pytest11]
 graftkit = "graftkit.testing.plugin"

@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from cli_interview_kit import CliError
 
-from graftkit.root import Repo
-from graftkit.settings import CONFIG_ENV, Settings, load_settings, user_config_path
+from graftkit._core.root import Repo
+from graftkit._core.settings import CONFIG_ENV, Settings, load_settings, user_config_path
 from graftkit.testing import run
 
 from fake_sources import CORE
@@ -87,7 +87,7 @@ def test_commands_explain_a_missing_setting(graftkit_root: Callable[[str], Path]
 def test_bad_user_config_outside_a_root(
     bare: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from graftkit.launcher import main
+    from graftkit._core.launcher import main
 
     _ = bare.write_text("[broken\n")
     monkeypatch.chdir(tmp_path)

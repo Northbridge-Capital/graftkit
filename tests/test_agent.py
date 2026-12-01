@@ -8,9 +8,9 @@ import pytest
 from cli_interview_kit import Command
 
 from graftkit import Extension
-from graftkit.agent import AGENT_KEY, annotation_problems, policy
-from graftkit.conformance import check_commands
-from graftkit.skills.spec import check_skill
+from graftkit._core.agent import AGENT_KEY, annotation_problems, policy
+from graftkit._core.conformance import check_commands
+from graftkit._core.skills.spec import check_skill
 from graftkit.testing import run
 
 from fake_sources import CORE

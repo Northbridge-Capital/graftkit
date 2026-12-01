@@ -7,8 +7,8 @@ from typing import get_args
 import pytest
 from cli_interview_kit import CliError
 
-from graftkit.skills.harness import HARNESSES, HarnessName
-from graftkit.skills.links import apply_links, link_target, plan_links, skill_names
+from graftkit._core.skills.harness import HARNESSES, HarnessName
+from graftkit._core.skills.links import apply_links, link_target, plan_links, skill_names
 
 
 def _canonical(root: Path, *names: str) -> None:
@@ -105,7 +105,7 @@ def test_symlink_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_content_helpers(tmp_path: Path) -> None:
-    from graftkit.skills.content import read_folder, remove_folder, write_folder
+    from graftkit._core.skills.content import read_folder, remove_folder, write_folder
 
     write_folder(tmp_path / "s", {"a/b.md": b"1", "c": b"2"})
     assert read_folder(tmp_path / "s") == {"a/b.md": b"1", "c": b"2"}

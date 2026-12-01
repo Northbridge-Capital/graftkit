@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from cli_interview_kit import CliError
 
-from graftkit.root import ROOT_ENV, Repo, find_root, locate
+from graftkit._core.root import ROOT_ENV, Repo, find_root, locate
 
 from fake_sources import CORE
 
