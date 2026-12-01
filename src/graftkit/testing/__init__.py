@@ -33,7 +33,7 @@ from graftkit.identity import CONFIG_FILE, env_var
 from graftkit.launcher import DELEGATED_ENV, run_here
 from graftkit.root import ROOT_ENV, Repo
 from graftkit.settings import CONFIG_ENV, Settings
-from graftkit.skills.fetch import Fetcher, select_files
+from graftkit.skills.fetch import CACHE_ENV, Fetcher, select_files
 from graftkit.skills.publish import Publisher
 
 if TYPE_CHECKING:
@@ -55,7 +55,7 @@ def isolate(monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:
     monkeypatch.delenv(ROOT_ENV, raising=False)
     monkeypatch.delenv(DELEGATED_ENV, raising=False)
     monkeypatch.setenv(CONFIG_ENV, str(folder / "no-user-config.toml"))
-    monkeypatch.setenv(env_var("CACHE"), str(folder / "cache"))
+    monkeypatch.setenv(CACHE_ENV, str(folder / "cache"))
     for name in Settings.model_fields:
         monkeypatch.delenv(env_var(name), raising=False)
 

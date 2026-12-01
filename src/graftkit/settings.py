@@ -22,19 +22,18 @@ from pathlib import Path
 from typing import Any
 
 from cli_interview_kit import CliError
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import Field, ValidationError
 
 from graftkit.errors import one_line
 from graftkit.identity import CONFIG_FILE, env_var, user_folder
+from graftkit.models import FileModel
 from graftkit.patterns import REPOSITORY
 
 CONFIG_ENV = env_var("CONFIG")
 
 
-class Settings(BaseModel):
+class Settings(FileModel):
     """Every setting, as ``graftkit.toml``'s ``[settings]`` and the user config spell them."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
 
     content_repository: str | None = Field(
         default=None,

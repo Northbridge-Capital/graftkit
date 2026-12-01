@@ -1,7 +1,7 @@
 """Editing the ``[skills.sources]`` table of ``graftkit.toml`` in place.
 
-Edits keep the file's comments and layout (tomlkit), and are validated before they are kept:
-an edit that would leave an invalid configuration restores the file and fails.
+Edits keep the file's comments and layout (tomlkit). The skills workflow validates an edit,
+with everything it implies, and restores the file if anything fails.
 """
 
 from __future__ import annotations
@@ -11,26 +11,17 @@ from pathlib import Path
 from typing import Any, cast
 
 import tomlkit
-from cli_interview_kit import CliError
 from tomlkit.items import Table
 
-from graftkit.config import load_config
 from graftkit.identity import CONFIG_FILE
 
 
 def edit_sources(root: Path, change: Callable[[Table], None]) -> None:
-    """Apply a change to ``[skills.sources]`` and keep it only if the file stays valid."""
+    """Apply a change to the ``[skills.sources]`` table of the root's config file."""
     path = root / CONFIG_FILE
-    original = path.read_text(encoding="utf-8")
-    document = tomlkit.parse(original)
-    skills = child_table(document, "skills")
-    change(child_table(skills, "sources", super_table=True))
+    document = tomlkit.parse(path.read_text(encoding="utf-8"))
+    change(child_table(child_table(document, "skills"), "sources", super_table=True))
     _ = path.write_text(tomlkit.dumps(document), encoding="utf-8")
-    try:
-        _ = load_config(root)
-    except CliError:
-        _ = path.write_text(original, encoding="utf-8")
-        raise
 
 
 def names(table: Table, key: str) -> list[str]:

@@ -1,4 +1,4 @@
-"""A release of the content repository (agent-skills), as the CLI reads it.
+"""A release of the content repository, as the CLI reads it.
 
 The release holds the shared skills (``skills/<name>/``), the bundles, the allow-list of
 vendors with the version pinned for each vendor a bundle uses, and ``vendors.lock``: the
@@ -9,15 +9,16 @@ from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from cli_interview_kit import CliError
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import Field, ValidationError, model_validator
 
 from graftkit.errors import one_line
+from graftkit.models import FileModel
 from graftkit.patterns import NAME, QUALIFIED, REPOSITORY, TAG
-from graftkit.skills.spec import SKILL_FILE
+from graftkit.skills.spec import SKILL_FILE, is_valid_name
 
 MANIFEST_FILE = "graftkit-content.toml"
 BUNDLES_FILE = "bundles.toml"
@@ -29,20 +30,14 @@ SCHEMA = 1
 REVIEWED_FORMAT = 1
 
 
-class _Frozen(BaseModel):
-    """Base for the release files: immutable, unknown keys rejected."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-
-class Manifest(_Frozen):
+class Manifest(FileModel):
     """``graftkit-content.toml``: what a release needs from the CLI reading it."""
 
     schema_: int = Field(alias="schema", description="The content format version.")
     requires_core: str = Field(description="The core versions that can read this release.")
 
 
-class Bundle(_Frozen):
+class Bundle(FileModel):
     """One bundle: shared skills by name, vendor skills as ``vendor/skill``."""
 
     skills: tuple[str, ...] = Field(description="The bundle's skills.")
@@ -55,7 +50,7 @@ class Bundle(_Frozen):
         return self
 
 
-class Vendor(_Frozen):
+class Vendor(FileModel):
     """One allow-listed vendor."""
 
     repository: str = Field(pattern=REPOSITORY, description="``owner/name``.")
@@ -70,7 +65,7 @@ class Vendor(_Frozen):
     description: str = Field(default="", description="What the vendor provides.")
 
 
-class ReviewedVendor(_Frozen):
+class ReviewedVendor(FileModel):
     """What ``vendors.lock`` records for one pinned vendor."""
 
     repository: str = Field(description="``owner/name``.")
@@ -79,19 +74,19 @@ class ReviewedVendor(_Frozen):
     skills: dict[str, str] = Field(description="Content hash of each reviewed skill.")
 
 
-class BundlesFile(_Frozen):
+class BundlesFile(FileModel):
     """``bundles.toml``."""
 
     bundles: dict[str, Bundle] = Field(default_factory=dict, description="Bundles by name.")
 
 
-class VendorsFile(_Frozen):
+class VendorsFile(FileModel):
     """``vendors.toml``."""
 
     vendors: dict[str, Vendor] = Field(default_factory=dict, description="Vendors by name.")
 
 
-class ReviewedFile(_Frozen):
+class ReviewedFile(FileModel):
     """``vendors.lock``."""
 
     lock_version: int = Field(description="The format version; required.")
@@ -100,7 +95,7 @@ class ReviewedFile(_Frozen):
     )
 
 
-class Catalog(_Frozen):
+class Catalog(FileModel):
     """One content release."""
 
     tag: str = Field(description="The release tag.")
@@ -111,13 +106,44 @@ class Catalog(_Frozen):
     vendors: dict[str, Vendor] = Field(description="The allow-list by vendor name.")
     reviewed: dict[str, ReviewedVendor] = Field(description="``vendors.lock`` by vendor name.")
 
+    def vendor(self, name: str) -> Vendor:
+        """Return an allow-listed vendor, or fail naming the allow-list."""
+        if name not in self.vendors:
+            raise CliError(
+                f"Vendor `{name}` is not on the allow-list of {self.repository} {self.tag}. "
+                f"Allow-listed: {', '.join(sorted(self.vendors)) or 'none'}."
+            )
+        return self.vendors[name]
+
+
+def vendor_skills(entries: Iterable[str]) -> dict[str, set[str]]:
+    """Return the ``vendor/skill`` entries of bundles as each vendor's skills."""
+    by_vendor: dict[str, set[str]] = {}
+    for entry in entries:
+        vendor, _, skill = entry.rpartition("/")
+        if vendor:
+            by_vendor.setdefault(vendor, set()).add(skill)
+    return by_vendor
+
+
+def parse_listing(
+    files: Mapping[str, bytes], where: str
+) -> tuple[dict[str, Bundle], dict[str, Vendor]]:
+    """Read a release's bundles and allow-list."""
+    try:
+        bundles = BundlesFile.model_validate(read_toml(files, BUNDLES_FILE, where)).bundles
+        vendors = VendorsFile.model_validate(read_toml(files, VENDORS_FILE, where)).vendors
+    except ValidationError as error:
+        raise CliError(f"{where} is not a valid content release: {one_line(error)}.") from error
+    return bundles, vendors
+
 
 def parse_catalog(
     repository: str, tag: str, commit: str, files: Mapping[str, bytes], core_version: str
 ) -> Catalog:
     """Read a content release from its files and check it is consistent."""
     where = f"{repository} {tag}"
-    manifest = Manifest.model_validate(_toml(files, MANIFEST_FILE, where))
+    manifest = Manifest.model_validate(read_toml(files, MANIFEST_FILE, where))
     if manifest.schema_ != SCHEMA:
         raise CliError(f"{where} uses content schema {manifest.schema_}; this CLI reads {SCHEMA}.")
     try:
@@ -129,9 +155,8 @@ def parse_catalog(
             f"{where} needs graftkit {manifest.requires_core}; this is {core_version}. "
             "Upgrade the core this root pins."
         )
+    bundles, vendors = parse_listing(files, where)
     try:
-        bundles = BundlesFile.model_validate(_toml(files, BUNDLES_FILE, where)).bundles
-        vendors = VendorsFile.model_validate(_toml(files, VENDORS_FILE, where)).vendors
         # A release whose bundles hold no vendor skills needs no vendors.lock at all.
         reviewed_file = (
             ReviewedFile.model_validate_json(files[VENDORS_LOCK_FILE])
@@ -164,7 +189,7 @@ def parse_catalog(
     return catalog
 
 
-def _toml(files: Mapping[str, bytes], name: str, where: str) -> dict[str, object]:
+def read_toml(files: Mapping[str, bytes], name: str, where: str) -> dict[str, object]:
     """Parse one of the release's TOML files; a missing optional one is empty."""
     if name not in files:
         if name == MANIFEST_FILE:
@@ -201,5 +226,8 @@ def _check_consistent(catalog: Catalog, where: str) -> None:
     for name in catalog.vendors:
         if not re.fullmatch(NAME, name):
             problems.append(f"invalid vendor name `{name}`")
+    for name in catalog.shared:
+        if not is_valid_name(name):
+            problems.append(f"invalid shared skill name `{name}`")
     if problems:
         raise CliError(f"{where} is not a consistent content release: {'; '.join(problems)}.")

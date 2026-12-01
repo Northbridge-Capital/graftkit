@@ -105,3 +105,14 @@ def test_new_questions_document(
 def test_duplicate_harness_is_rejected(make_root: Callable[[str], Path]) -> None:
     context = Context.load(make_root('[cli]\ncore = "0.1.0"\n[skills]\nharnesses = ["pi", "pi"]\n'))
     assert "list each harness once" in context.problems[0]
+
+
+@pytest.mark.parametrize("description", ["true", "null", "123", "no"])
+def test_new_keeps_a_description_yaml_would_read_as_another_type(
+    make_root: Callable[[str], Path], description: str
+) -> None:
+    root = make_root(SKILLS)
+    assert _new(root, "plain", description) == 0
+    text = (root / ".agents/skills/plain/SKILL.md").read_text()
+    assert yaml.safe_load(text.split("---")[1])["description"] == description
+    assert _run(root, "skills", "validate") == 0

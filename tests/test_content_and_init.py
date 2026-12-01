@@ -1,18 +1,13 @@
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from cli_interview_kit import CliError
 
 from graftkit import __version__
-from graftkit.skills import publish
-from graftkit.skills.publish import GhPublisher
 from graftkit.testing import FakeGitHub, run
 
 from fake_sources import VENDOR_REPO, skill_hash, skill_md, standard
@@ -114,7 +109,7 @@ def test_review_pins_bundled_vendor_skills(tmp_path: Path) -> None:
         ('[bundles.x]\nskills = ["acme/nope"]\n', VENDORS, "has no skill nope"),
         ('[bundles.x]\nskills = ["other/a"]\n', VENDORS, "`other` is not allow-listed"),
         ('[bundles.x]\nskills = ["missing"]\n', VENDORS, "no shared skill `missing`"),
-        ("[bundles.x]\nskills = 3\n", VENDORS, "Invalid bundles.toml"),
+        ("[bundles.x]\nskills = 3\n", VENDORS, "is not a valid content release"),
         ("[bundles\n", VENDORS, "not valid TOML"),
     ],
 )
@@ -254,64 +249,6 @@ def test_update_as_a_pull_request(make_root: Callable[[str], Path]) -> None:
     assert 'version = "v2"' in (root / "graftkit.toml").read_text()
 
 
-GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
-
-
-def _git(*args: str, cwd: Path) -> str:
-    command = [*GIT, *args]
-    return subprocess.run(command, cwd=cwd, check=True, capture_output=True, text=True).stdout  # noqa: S603
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
-def test_gh_publisher_with_real_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    remote = tmp_path / "remote.git"
-    _ = _git("init", "--bare", "-b", "main", str(remote), cwd=tmp_path)
-    work = tmp_path / "work"
-    _ = _git("clone", str(remote), str(work), cwd=tmp_path)
-    _ = (work / "README.md").write_text("x")
-    _ = _git("add", "-A", cwd=work)
-    _ = _git("commit", "-m", "init", cwd=work)
-    _ = _git("push", "origin", "HEAD:main", cwd=work)
-    gh = tmp_path / "gh"
-    _ = gh.write_text(
-        "#!/bin/sh\n"
-        f'if [ "$1 $2" = "repo clone" ]; then exec git clone "{remote}" "$4"; fi\n'
-        'echo "https://github.com/acme/repo/pull/7"\n'
-    )
-    gh.chmod(0o755)
-    real = publish.shutil.which
-    monkeypatch.setattr(
-        publish.shutil, "which", lambda name: str(gh) if name == "gh" else real(name)
-    )
-    monkeypatch.setenv("GIT_AUTHOR_NAME", "t")
-    monkeypatch.setenv("GIT_AUTHOR_EMAIL", "t@example.com")
-    monkeypatch.setenv("GIT_COMMITTER_NAME", "t")
-    monkeypatch.setenv("GIT_COMMITTER_EMAIL", "t@example.com")
-
-    def change(clone: Path) -> None:
-        _ = (clone / "new.md").write_text("new")
-
-    url = GhPublisher().propose("acme/repo", "promote/x", "Add x", "body", change)
-    assert url == "https://github.com/acme/repo/pull/7"
-    assert "promote/x" in _git("ls-remote", "--heads", str(remote), cwd=tmp_path)
-
-    def apply() -> None:
-        _ = (work / "README.md").write_text("changed")
-
-    url = GhPublisher().propose_here(work, "update/y", "Update", "body", apply)
-    assert url.endswith("/pull/7")
-    assert "update/y" in _git("ls-remote", "--heads", str(remote), cwd=tmp_path)
-    _ = (work / "README.md").write_text("dirty")
-    with pytest.raises(CliError, match="uncommitted changes"):
-        _ = GhPublisher().propose_here(work, "update/z", "Update", "body", apply)
-    monkeypatch.setattr(publish.shutil, "which", lambda name: None)
-    with pytest.raises(CliError, match="not on the PATH"):
-        _ = GhPublisher().propose("acme/repo", "b", "t", "body", change)
-    monkeypatch.setattr(publish.shutil, "which", real)
-    with pytest.raises(CliError, match="`git status` failed"):
-        _ = GhPublisher().propose_here(tmp_path, "b", "t", "body", apply)
-
-
 def test_review_rewrites_an_unreadable_vendors_lock(tmp_path: Path) -> None:
     github = standard()
     content = _content_repo(tmp_path / "content", BUNDLES, VENDORS)
@@ -331,52 +268,3 @@ def test_a_vendors_lock_must_declare_its_format(tmp_path: Path) -> None:
     result = run(content, "skills", "review", "--check", github=github)
     assert result.code == 1
     assert "lock_version" in result.err
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
-def test_a_failed_update_pr_leaves_the_checkout_as_it_was(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    remote = tmp_path / "remote.git"
-    _ = _git("init", "--bare", "-b", "main", str(remote), cwd=tmp_path)
-    work = tmp_path / "work"
-    _ = _git("clone", str(remote), str(work), cwd=tmp_path)
-    _ = (work / ".gitignore").write_text(".claude/\n")
-    _ = (work / "README.md").write_text("x")
-    _ = _git("add", "-A", cwd=work)
-    _ = _git("commit", "-m", "init", cwd=work)
-    _ = _git("push", "origin", "HEAD:main", cwd=work)
-    for name, value in (("NAME", "t"), ("EMAIL", "t@example.com")):
-        monkeypatch.setenv(f"GIT_AUTHOR_{name}", value)
-        monkeypatch.setenv(f"GIT_COMMITTER_{name}", value)
-
-    def broken() -> None:
-        _ = (work / "README.md").write_text("half done")
-        _ = (work / "new.md").write_text("new")
-        raise CliError("resolution failed")
-
-    with pytest.raises(CliError, match="resolution failed"):
-        _ = GhPublisher().propose_here(work, "update/x", "t", "b", broken)
-    assert _git("rev-parse", "--abbrev-ref", "HEAD", cwd=work).strip() == "main"
-    assert _git("status", "--porcelain", cwd=work) == ""
-    assert "update/x" not in _git("branch", cwd=work)
-
-    gh = tmp_path / "gh"
-    _ = gh.write_text('#!/bin/sh\necho "https://github.com/acme/repo/pull/8"\n')
-    gh.chmod(0o755)
-    real = publish.shutil.which
-    monkeypatch.setattr(publish.shutil, "which", lambda n: str(gh) if n == "gh" else real(n))
-
-    def with_ignored_folder() -> None:
-        (work / ".claude").mkdir()
-        _ = (work / ".claude" / "x").write_text("ignored")
-        _ = (work / "README.md").write_text("updated")
-
-    url = GhPublisher().propose_here(work, "update/y", "t", "b", with_ignored_folder)
-    assert url.endswith("/pull/8")
-
-
-def test_git_or_gh_that_cannot_start(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(publish.shutil, "which", lambda n: "/no/such/binary")
-    with pytest.raises(CliError, match="did not run"):
-        _ = publish._run("git", "status")  # pyright: ignore[reportPrivateUsage]

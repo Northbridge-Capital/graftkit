@@ -146,7 +146,7 @@ def _check_links(folder: Path, body: str, error: Any, warning: Any) -> None:
         if resolved.is_relative_to(skill):
             if not resolved.exists():
                 error(f"Link to `{target}` does not resolve to a file in the skill.")
-        elif resolved.is_relative_to(skills):
+        elif resolved.is_relative_to(skills) and resolved != skills:
             sibling = resolved.relative_to(skills).parts[0]
             if not (skills / sibling).is_dir():
                 warning(f"Link to `{target}` refers to skill `{sibling}`, which is not here.")

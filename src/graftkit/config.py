@@ -13,8 +13,6 @@ from pathlib import Path
 
 from cli_interview_kit import CliError
 from pydantic import (
-    BaseModel,
-    ConfigDict,
     Field,
     ValidationError,
     field_validator,
@@ -23,6 +21,7 @@ from pydantic import (
 
 from graftkit import identity
 from graftkit.errors import one_line
+from graftkit.models import FileModel
 from graftkit.patterns import NAME, QUALIFIED, TAG, VERSION
 from graftkit.settings import Settings
 from graftkit.skills.harness import HarnessName
@@ -31,13 +30,7 @@ SHARED = "shared"
 """The source name of the content repository: shared skills, bundles and the allow-list."""
 
 
-class _Frozen(BaseModel):
-    """Base for the config tables: immutable, unknown keys rejected."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-
-class CliConfig(_Frozen):
+class CliConfig(FileModel):
     """The ``[cli]`` table: how the root gets its core and its own commands."""
 
     extension: str | None = Field(
@@ -63,7 +56,7 @@ class CliConfig(_Frozen):
         return self
 
 
-class SharedSource(_Frozen):
+class SharedSource(FileModel):
     """``[skills.sources.shared]``: shared skills and bundles from the content repository."""
 
     version: str = Field(pattern=TAG, description="The content release tag.")
@@ -88,7 +81,7 @@ class SharedSource(_Frozen):
         return self
 
 
-class VendorSource(_Frozen):
+class VendorSource(FileModel):
     """``[skills.sources.<vendor>]``: skills from an allow-listed vendor, or a version override."""
 
     version: str = Field(pattern=TAG, description="The vendor's release tag.")
@@ -122,7 +115,7 @@ def _check_names(names: Iterable[str], pattern: str, field: str) -> None:
         raise ValueError(f"`{field}` lists a name twice")
 
 
-class SkillsConfig(_Frozen):
+class SkillsConfig(FileModel):
     """The ``[skills]`` table: which harnesses the root's skills serve, and where they come from."""
 
     harnesses: tuple[HarnessName, ...] = Field(
@@ -174,7 +167,7 @@ class SkillsConfig(_Frozen):
         }
 
 
-class Config(_Frozen):
+class Config(FileModel):
     """The whole ``graftkit.toml``."""
 
     cli: CliConfig = Field(description="How the root gets its core and its own commands.")

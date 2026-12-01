@@ -127,6 +127,7 @@ def test_clash_between_sources() -> None:
         ({"bundles": "[bundles.x]\nskills = 3\n"}, "not a valid content release"),
         ({"bundles": "[bundles\n"}, "not valid TOML"),
         ({"vendors": '[vendors.Bad]\nrepository = "a/b"\n'}, "invalid vendor name"),
+        ({"shared": ("git-commit", "Bad_Name")}, "invalid shared skill name `Bad_Name`"),
     ],
 )
 def test_broken_content_release(kwargs: dict[str, object], message: str) -> None:
@@ -190,3 +191,19 @@ def test_upstream_skills_with_the_same_name_fail() -> None:
     files = {"plugins/a/skills/one/SKILL.md": b"", "plugins/b/skills/one/SKILL.md": b""}
     with pytest.raises(CliError, match="Two skills below `plugins` are named `one`"):
         _ = upstream_skills(files, "plugins")
+
+
+def test_a_source_skill_with_the_generated_name_is_refused() -> None:
+    fetcher = standard()
+    _ = content_release(fetcher, "v1.1.0", shared=("git-commit", "graftkit"))
+    with pytest.raises(CliError, match="the name of the skill graftkit generates"):
+        _ = resolve(
+            _config({"shared": {"version": "v1.1.0", "skills": ["graftkit"]}}), fetcher, "0.1.0"
+        )
+
+
+def test_vendor_folders_that_are_not_valid_skill_names_are_not_skills() -> None:
+    fetcher = standard()
+    _ = fetcher.publish(VENDOR_REPO, "v3", vendor_release("alpha", ".hidden", "Upper"))
+    sources = {"shared": NB, "acme": {"version": "v3", "skills": ["*"]}}
+    assert set(resolve(_config(sources), fetcher, "0.1.0").skills) == {"alpha", "git-commit"}

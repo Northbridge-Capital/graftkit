@@ -12,19 +12,18 @@ import json
 from pathlib import Path
 
 from cli_interview_kit import CliError
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import Field, ValidationError
 
 from graftkit import identity
 from graftkit.config import SkillsConfig
+from graftkit.models import FileModel
 from graftkit.skills.generate import GENERATED
 
 LOCK_VERSION = 1
 
 
-class LockedSource(BaseModel):
+class LockedSource(FileModel):
     """One source's installed skills."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
 
     repository: str = Field(description="The repository as ``owner/name``.")
     tag: str = Field(description="The release tag, a label only.")
@@ -46,10 +45,8 @@ class LockedSource(BaseModel):
     skills: dict[str, str] = Field(description="Content hash of each installed skill.")
 
 
-class Lock(BaseModel):
+class Lock(FileModel):
     """The whole lock file."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
 
     lock_version: int = Field(default=LOCK_VERSION, description="The lock format version.")
     inputs: str = Field(description="Fingerprint of the [skills.sources] table it was made for.")
@@ -95,10 +92,11 @@ def load_lock(root: Path) -> Lock | None:
     return lock
 
 
-def save_lock(root: Path, lock: Lock | None) -> None:
-    """Write the root's lock, or delete it when nothing is installed."""
+def save_lock(root: Path, lock: Lock) -> Lock | None:
+    """Write the root's lock, or delete it when it records nothing; return the lock in force."""
     path = root / identity.LOCK_FILE
-    if lock is None or not (lock.sources or lock.generated):
+    if not (lock.sources or lock.generated):
         path.unlink(missing_ok=True)
-        return
+        return None
     _ = path.write_text(lock.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    return lock

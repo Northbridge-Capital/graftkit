@@ -8,6 +8,7 @@ its ``problems`` for the command to turn into the exit status after rendering ev
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
@@ -20,6 +21,7 @@ from graftkit import __version__
 from graftkit.config import SHARED, SkillsConfig
 from graftkit.identity import CLI_NAME, CONFIG_FILE, LOCK_FILE
 from graftkit.root import Repo
+from graftkit.skills.catalog import vendor_skills
 from graftkit.skills.content import content_hash, read_folder, write_folder
 from graftkit.skills.edit import child_table, edit_sources, names, set_names
 from graftkit.skills.fetch import Fetcher
@@ -308,13 +310,12 @@ class SkillsWorkflow:
         if shared_source is None:
             raise CliError(f"This root has no `{SHARED}` source, so no allow-list.")
         catalog = load_catalog(shared_source, self.github, __version__, self.repo.settings)
-        bundled = {
-            entry.split("/")[0]
+        bundled = vendor_skills(
+            entry
             for bundle in shared_source.bundles
             if bundle in catalog.bundles
             for entry in catalog.bundles[bundle].skills
-            if "/" in entry
-        }
+        )
         rows = tuple(
             VendorRow(
                 name=name,
@@ -344,7 +345,9 @@ class SkillsWorkflow:
         folder.mkdir(parents=True)
         text = SKILL_TEMPLATE.format(
             name=name,
-            description=_yaml_string(" ".join(description.split())),
+            # A JSON string is a YAML string, quoted, so no description can turn into a boolean,
+            # a number or a null.
+            description=json.dumps(" ".join(description.split())),
             title=name.replace("-", " ").capitalize(),
         )
         _ = (folder / SKILL_FILE).write_text(text, encoding="utf-8")
@@ -362,9 +365,10 @@ class SkillsWorkflow:
     ) -> Lock | None:
         """Write planned skill changes and the new lock; return the lock now in force."""
         apply_install(self.repo.root, lock, resolution, changes)
-        new = resolution.lock.model_copy(update={"generated": lock.generated if lock else {}})
-        save_lock(self.repo.root, new)
-        return new if new.sources or new.generated else None
+        generated = lock.generated if lock else {}
+        return save_lock(
+            self.repo.root, resolution.lock.model_copy(update={"generated": generated})
+        )
 
     # The generated skill depends only on the root's commands, so it is rebuilt offline whenever
     # they change, without resolving any source. A hand edit is simply overwritten.
@@ -387,8 +391,7 @@ class SkillsWorkflow:
         write_folder(folder, files)
         base = lock or Lock(inputs=fingerprint(self.skills), sources={})
         new = base.model_copy(update={"generated": {GENERATED_SKILL: digest}})
-        save_lock(self.repo.root, new)
-        return new, None
+        return save_lock(self.repo.root, new), None
 
     # Resolution and planning run before anything but graftkit.toml is written, so an unknown
     # bundle, a missing skill or a clash restores the file and changes nothing.
@@ -397,9 +400,9 @@ class SkillsWorkflow:
         path = self.repo.root / CONFIG_FILE
         original = path.read_text(encoding="utf-8")
         edit_sources(self.repo.root, change)
-        edited = SkillsWorkflow(Repo.load(self.repo.root), self.github, self.generated)
-        lock = load_lock(edited.repo.root)
         try:
+            edited = SkillsWorkflow(Repo.load(self.repo.root), self.github, self.generated)
+            lock = load_lock(edited.repo.root)
             resolution = edited._resolve()
             changes = plan_install(edited.repo.root, lock, resolution)
         except CliError as error:
@@ -429,7 +432,7 @@ class SkillsWorkflow:
                         f"content release: update `{SHARED}`, or add "
                         f"`[skills.sources.{name}]` to override its version."
                     )
-                repositories[name] = catalog.vendors[name].repository
+                repositories[name] = catalog.vendor(name).repository
         return repositories
 
     def _add_shared(
@@ -571,11 +574,3 @@ def _local(repo: Repo, lock: Lock | None) -> list[str]:
     """Return the root's own skills: every skill folder no lock entry owns."""
     managed = lock.managed() if lock else {}
     return [name for name in skill_names(repo.root) if name not in managed]
-
-
-def _yaml_string(value: str) -> str:
-    """Return a single-line YAML string, quoted when plain style would change its meaning."""
-    plain_safe = not (value[:1] in "!&*?|>'\"%@`#,[]{}-:" or ": " in value or " #" in value)
-    if plain_safe:
-        return value
-    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
