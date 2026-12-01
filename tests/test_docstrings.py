@@ -41,7 +41,9 @@ def _modules() -> list[tuple[str, str, bool, bool]]:
     found: list[tuple[str, str, bool, bool]] = []
     for path in sorted(SOURCE.rglob("*.py")):
         parts = path.relative_to(SOURCE).with_suffix("").parts
-        found.append((f"src/{path.relative_to(SOURCE)}", path.read_text(), _public(parts), False))
+        found.append(
+            (f"src/{path.relative_to(SOURCE).as_posix()}", path.read_text(), _public(parts), False)
+        )
     for path in sorted(TEMPLATES.rglob("*.py.tmpl")):
         relative = path.relative_to(TEMPLATES).as_posix().replace("_cli_", RENDER["cli"])
         text = Template(path.read_text()).substitute(RENDER)
@@ -49,7 +51,7 @@ def _modules() -> list[tuple[str, str, bool, bool]]:
         parts = tuple(Path(relative.removesuffix(".py.tmpl")).parts)
         found.append((f"template/{relative}", text, _public(parts), is_test))
     for path in sorted(TESTS.rglob("*.py")):
-        found.append((f"tests/{path.relative_to(TESTS)}", path.read_text(), False, True))
+        found.append((f"tests/{path.relative_to(TESTS).as_posix()}", path.read_text(), False, True))
     return found
 
 
