@@ -9,6 +9,9 @@
 :hidden:
 :maxdepth: 2
 
+extending
+settings
+architecture
 api
 changelog
 contributing

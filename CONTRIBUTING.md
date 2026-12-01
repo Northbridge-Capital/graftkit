@@ -32,6 +32,13 @@ Windows across the supported Python range, the tests against the **lowest** depe
 - **Docs move with the code.** README, docstrings, comments and `CHANGELOG.md` (under
   `[Unreleased]`) must be correct in the same pull request.
 - **Never print or log credentials.**
+- **Follow the core's own layout and standard.** Declarations in `commands/`, logic in
+  `workflows/`; every core command passes the same conformance checks as an extension
+  (`tests/test_framework.py`).
+- **Pass dependencies in.** Commands get everything through `Context` (root, settings, GitHub,
+  publisher); tests pass fakes rather than patching module globals.
+- **The public API is a promise.** It is what `docs/api.rst` lists; changing it is a changelog
+  entry, and breaking it bumps the minor version.
 
 ## Docstrings
 

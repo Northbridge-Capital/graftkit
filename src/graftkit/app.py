@@ -1,0 +1,32 @@
+"""Assembling one cli-interview-kit App from the core commands and the root's extension."""
+
+from __future__ import annotations
+
+from cli_interview_kit import App, Command
+
+from graftkit import __version__
+from graftkit.commands import describe, doctor, extension, init, skills
+from graftkit.context import Context
+from graftkit.identity import CLI_NAME
+
+
+def build_app(context: Context) -> App:
+    """Return the app for a context: the core commands, then the extension's."""
+    catalog: list[tuple[str, Command]] = []
+    core = (
+        describe.command(context, lambda: tuple(catalog)),
+        doctor.command(context),
+        extension.command(context),
+        init.command(context),
+        skills.command(context),
+    )
+    origin = context.extension.name if context.extension else "core"
+    catalog.extend(("core", command) for command in core)
+    catalog.extend((origin, command) for command in context.commands)
+    where = f" in {context.root}" if context.root else ""
+    return App(
+        name=CLI_NAME,
+        description=f"Root-aware developer tooling and agent skills{where}.",
+        version=__version__,
+        commands=tuple(command for _, command in catalog),
+    )

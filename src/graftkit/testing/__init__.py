@@ -1,0 +1,272 @@
+r"""Test helpers for extensions and for the core: part of the public API.
+
+Use them directly, or through the pytest plugin this package registers (fixtures
+``graftkit_root``, ``graftkit_run`` and ``fake_github``)::
+
+    def test_hello(graftkit_root, graftkit_run):
+        root = graftkit_root('[cli]\nextension = "acme"\n')
+        result = graftkit_run(root, "hello", "--yes")
+        assert result.code == 0
+
+    def test_conformance(graftkit_root):
+        assert_conformant(EXTENSION, graftkit_root('[cli]\nextension = "acme"\n'))
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import io
+import json
+import textwrap
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from cli_interview_kit import CliError
+from pydantic import BaseModel, ConfigDict
+
+from graftkit.app import build_app
+from graftkit.conformance import check_extension
+from graftkit.context import Context
+from graftkit.extension import Extension, extension_commands
+from graftkit.identity import CONFIG_FILE, env_var
+from graftkit.launcher import DELEGATED_ENV
+from graftkit.root import ROOT_ENV, Repo
+from graftkit.settings import CONFIG_ENV, Settings
+from graftkit.skills.fetch import Fetcher, select_files
+from graftkit.skills.publish import Publisher
+
+if TYPE_CHECKING:
+    import pytest
+
+__all__ = ["FakeGitHub", "Result", "assert_conformant", "isolate", "make_root", "run"]
+
+
+def isolate(monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:
+    """Keep the developer's environment out of a test: root, user config, settings, cache.
+
+    Parameters
+    ----------
+    monkeypatch
+        The test's monkeypatch.
+    folder
+        A temporary folder for the (absent) user config and the cache.
+    """
+    monkeypatch.delenv(ROOT_ENV, raising=False)
+    monkeypatch.delenv(DELEGATED_ENV, raising=False)
+    monkeypatch.setenv(CONFIG_ENV, str(folder / "no-user-config.toml"))
+    monkeypatch.setenv(env_var("CACHE"), str(folder / "cache"))
+    for name in Settings.model_fields:
+        monkeypatch.delenv(env_var(name), raising=False)
+
+
+class Result(BaseModel):
+    """What a command run printed and returned.
+
+    Attributes
+    ----------
+    code
+        The exit code.
+    out
+        Everything printed to stdout.
+    err
+        Everything printed to stderr.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    code: int
+    out: str
+    err: str
+
+
+def make_root(folder: Path, config: str) -> Path:
+    """Create a root: a folder holding ``graftkit.toml``.
+
+    Parameters
+    ----------
+    folder
+        The folder, created if missing.
+    config
+        The ``graftkit.toml`` content; dedented.
+
+    Returns
+    -------
+    The folder.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    _ = (folder / CONFIG_FILE).write_text(textwrap.dedent(config), encoding="utf-8")
+    return folder
+
+
+def run(
+    root: Path | None,
+    *args: str,
+    extension: Extension | None = None,
+    github: Fetcher | None = None,
+    publisher: Publisher | None = None,
+) -> Result:
+    """Run the CLI in a root, in this process, and capture what it printed.
+
+    Parameters
+    ----------
+    root
+        The root, or None to run outside any repository.
+    extension
+        An extension to use as the root's, instead of loading it from its entry point:
+        lets an extension test its commands before its package is installed.
+    github
+        Read access to GitHub, e.g. a ``FakeGitHub``; default the real ``gh``.
+    publisher
+        Opens pull requests; default the real ``git`` and ``gh``.
+    args
+        The arguments after ``graftkit``.
+
+    Returns
+    -------
+    The result.
+    """
+    context = Context.load(root, github, publisher)
+    if extension is not None and context.repo is not None:
+        context = context.model_copy(
+            update={
+                "extension": extension,
+                "commands": extension_commands(extension, context.repo),
+                "problems": (),
+            }
+        )
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = build_app(context).main(list(args))
+        except SystemExit as exit_:  # argparse usage errors
+            code = exit_.code if isinstance(exit_.code, int) else 2
+    return Result(code=code, out=out.getvalue(), err=err.getvalue())
+
+
+def assert_conformant(extension: Extension, root: Path) -> None:
+    """Fail unless an extension follows the command standard.
+
+    Parameters
+    ----------
+    extension
+        The extension.
+    root
+        A root to build its commands for.
+
+    Raises
+    ------
+    AssertionError
+        Listing every violation.
+    """
+    problems = check_extension(extension, Repo.load(root))
+    if problems:
+        raise AssertionError("Extension does not conform:\n- " + "\n- ".join(problems))
+
+
+class FakeGitHub:
+    """An in-memory ``Fetcher``: publish releases, then let the skills commands read them.
+
+    Methods
+    -------
+    publish
+        Publish a release, or move a tag.
+    latest_release
+        Return the last tag published for a repository.
+    resolve
+        Return the commit a tag points to.
+    files
+        Return the files under some folders at a commit.
+    """
+
+    def __init__(self) -> None:
+        self.tags: dict[str, dict[str, str]] = {}
+        self.commits: dict[str, dict[str, bytes]] = {}
+        self.latest: dict[str, str] = {}
+
+    def publish(self, repository: str, tag: str, files: Mapping[str, bytes]) -> str:
+        """Publish a release (or move a tag) and return its fake commit.
+
+        Parameters
+        ----------
+        repository
+            ``owner/name``.
+        tag
+            The tag; publishing the same tag again moves it.
+        files
+            The release's files by path.
+
+        Returns
+        -------
+        The commit.
+        """
+        payload = json.dumps({path: data.hex() for path, data in sorted(files.items())})
+        commit = hashlib.sha256(f"{repository}@{tag}:{payload}".encode()).hexdigest()[:40]
+        self.tags.setdefault(repository, {})[tag] = commit
+        self.commits[commit] = dict(files)
+        self.latest[repository] = tag
+        return commit
+
+    def latest_release(self, repository: str) -> str:
+        """Return the last tag published for a repository.
+
+        Parameters
+        ----------
+        repository
+            ``owner/name``.
+
+        Returns
+        -------
+        The tag.
+
+        Raises
+        ------
+        CliError
+            If nothing was published for the repository.
+        """
+        if repository not in self.latest:
+            raise CliError(f"{repository} has no release; name a tag with --to.")
+        return self.latest[repository]
+
+    def resolve(self, repository: str, tag: str) -> str:
+        """Return the commit a tag points to.
+
+        Parameters
+        ----------
+        repository
+            ``owner/name``.
+        tag
+            The tag.
+
+        Returns
+        -------
+        The commit.
+
+        Raises
+        ------
+        CliError
+            If the tag was never published, as ``gh`` reports an unknown tag.
+        """
+        try:
+            return self.tags[repository][tag]
+        except KeyError:
+            raise CliError(f"`gh api repos/{repository}/commits/{tag}` failed: HTTP 404.") from None
+
+    def files(self, repository: str, commit: str, folders: Iterable[str]) -> dict[str, bytes]:
+        """Return the files under some folders at a commit.
+
+        Parameters
+        ----------
+        repository
+            ``owner/name``.
+        commit
+            A commit ``publish`` returned.
+        folders
+            The folders to return; ``""`` means the root files only.
+
+        Returns
+        -------
+        The files by path from the repository root.
+        """
+        return select_files(self.commits[commit], folders)

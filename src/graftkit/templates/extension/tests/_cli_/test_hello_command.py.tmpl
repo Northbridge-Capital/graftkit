@@ -1,0 +1,16 @@
+from collections.abc import Callable
+from pathlib import Path
+
+from graftkit.testing import Result
+from $package.$cli import EXTENSION
+
+CONFIG = '[cli]\nextension = "$name"\n'
+
+
+def test_hello(
+    graftkit_root: Callable[[str], Path], graftkit_run: Callable[..., Result]
+) -> None:
+    root = graftkit_root(CONFIG)
+    result = graftkit_run(root, "hello", "--name", "Ada", "--yes", extension=EXTENSION)
+    assert result.code == 0
+    assert "Hello Ada" in result.out

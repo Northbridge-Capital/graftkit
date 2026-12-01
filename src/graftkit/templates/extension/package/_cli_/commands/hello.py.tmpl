@@ -1,0 +1,42 @@
+"""``hello``: greet someone; an example of the standard command shape."""
+
+from __future__ import annotations
+
+from graftkit import Command, Interview, Invocation, Question, Repo
+
+from $package.$cli.workflows.hello import greeting
+
+
+def command(repo: Repo) -> Command:
+    """Return the ``hello`` command for a root.
+
+    Parameters
+    ----------
+    repo
+        The root the command runs in.
+
+    Returns
+    -------
+    The command.
+    """
+
+    def run(invocation: Invocation) -> None:
+        invocation.console.print(greeting(invocation.answers["name"], repo.root.name))
+
+    return Command(
+        name="hello",
+        help="Greet someone from this repository.",
+        interview=Interview(
+            questions=(
+                Question(
+                    key="name",
+                    section="greeting",
+                    kind="text",
+                    prompt="Name",
+                    help="Who to greet.",
+                    default="world",
+                ),
+            )
+        ),
+        run=run,
+    )

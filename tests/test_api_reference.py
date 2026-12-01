@@ -8,9 +8,10 @@ from pathlib import Path
 import pytest
 
 import graftkit as package
+import graftkit.testing
 
 API = (Path(__file__).parent.parent / "docs" / "api.rst").read_text()
-PUBLIC = sorted(set(package.__all__) - {"__version__"})
+PUBLIC = sorted((set(package.__all__) | set(graftkit.testing.__all__)) - {"__version__"})
 
 
 @pytest.mark.parametrize("name", PUBLIC)

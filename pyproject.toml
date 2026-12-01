@@ -18,7 +18,23 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
   "Typing :: Typed",
+  "Environment :: Console",
+  "Topic :: Software Development :: Build Tools",
 ]
+keywords = ["cli", "agent-skills", "ai-agents", "coding-agents", "claude-code", "codex"]
+dependencies = [
+  "cli-interview-kit>=0.2,<0.3",
+  "packaging>=23.0",
+  "pydantic>=2.7",
+  "pyyaml>=6.0",
+  "tomlkit>=0.12",
+]
+
+[project.scripts]
+graftkit = "graftkit.launcher:main"
+
+[project.entry-points.pytest11]
+graftkit = "graftkit.testing.plugin"
 
 [project.urls]
 Homepage = "https://github.com/Northbridge-Capital/graftkit"
@@ -33,6 +49,7 @@ dev = [
   "pytest-cov>=7.0",
   "ruff>=0.14",
   "basedpyright>=1.18",
+  "types-pyyaml>=6.0.12.20261122",
 ]
 docs = [
     "myst-parser>=5.2.0",
@@ -54,17 +71,21 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "DTZ", "S", "SIM", "PT", "RUF", "C4", "PIE", "D"]
 
+[tool.ruff.lint.isort]
+known-local-folder = ["fake_sources"]
+
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["D", "S101"]
+"tests/**/*.py" = ["D", "S101", "S106"]
 
 [tool.ruff.format]
 line-ending = "lf"
 
 [tool.pytest.ini_options]
-addopts = "-q"
+# The graftkit plugin is loaded from tests/conftest.py instead, after coverage starts.
+addopts = "-q -p no:graftkit"
 filterwarnings = ["error"]
 testpaths = ["tests"]
 
