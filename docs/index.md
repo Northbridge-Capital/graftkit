@@ -1,8 +1,5 @@
-# {{ project }}
-
 ```{include} ../README.md
 :relative-docs: docs/
-:start-line: 2
 ```
 
 ```{toctree}
@@ -11,8 +8,9 @@
 
 extending
 settings
-architecture
 api
+requirements
+design
 changelog
 contributing
 ```

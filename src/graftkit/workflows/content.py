@@ -9,18 +9,16 @@ request, reviewed there like any other change.
 from __future__ import annotations
 
 import json
-import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
 import tomlkit
 from cli_interview_kit import CliError
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 from tomlkit.items import Table
 
 from graftkit import __version__
 from graftkit.config import SHARED
-from graftkit.errors import one_line
 from graftkit.identity import CLI_NAME
 from graftkit.root import Repo
 from graftkit.skills.catalog import (
@@ -31,11 +29,11 @@ from graftkit.skills.catalog import (
     SKILLS_DIR,
     VENDORS_FILE,
     VENDORS_LOCK_FILE,
-    BundlesFile,
     ReviewedFile,
     ReviewedVendor,
-    VendorsFile,
     parse_catalog,
+    parse_listing,
+    vendor_skills,
 )
 from graftkit.skills.content import content_hash, read_folder, write_folder
 from graftkit.skills.edit import child_table, names, set_names
@@ -45,6 +43,9 @@ from graftkit.skills.lock import load_lock
 from graftkit.skills.publish import Publisher
 from graftkit.skills.resolve import upstream_skills
 from graftkit.skills.spec import Finding, check_skill
+
+WORKING_TREE = "(working tree)"
+"""How a message names the content repository's uncommitted state."""
 
 
 class ReviewReport(BaseModel):
@@ -62,17 +63,9 @@ def review(folder: Path, github: Fetcher, *, check: bool = False) -> ReviewRepor
     """Pin every bundled vendor skill in ``vendors.lock`` and check the release."""
     if not (folder / MANIFEST_FILE).is_file():
         raise CliError(f"{folder} has no {MANIFEST_FILE}; run this in the content repository.")
-    try:
-        bundles = BundlesFile.model_validate(_toml(folder / BUNDLES_FILE)).bundles
-        vendors = VendorsFile.model_validate(_toml(folder / VENDORS_FILE)).vendors
-    except ValidationError as error:
-        raise CliError(f"Invalid {BUNDLES_FILE} or {VENDORS_FILE}: {one_line(error)}.") from error
-    wanted: dict[str, set[str]] = {}
-    for bundle in bundles.values():
-        for entry in bundle.skills:
-            vendor, _, skill = entry.rpartition("/")
-            if vendor:
-                wanted.setdefault(vendor, set()).add(skill)
+    files = _release_files(folder)
+    bundles, vendors = parse_listing(files, WORKING_TREE)
+    wanted = vendor_skills(entry for bundle in bundles.values() for entry in bundle.skills)
     reviewed: dict[str, ReviewedVendor] = {}
     for name in sorted(wanted):
         vendor = vendors.get(name)
@@ -101,7 +94,8 @@ def review(folder: Path, github: Fetcher, *, check: bool = False) -> ReviewRepor
     elif changed:
         _ = lock.write_text(text + "\n", encoding="utf-8")
     try:
-        _ = parse_catalog("(working tree)", "-", "-", _release_files(folder), __version__)
+        # Read again: the release as it now is, with the vendors.lock just written.
+        _ = parse_catalog(WORKING_TREE, "-", "-", _release_files(folder), __version__)
     except CliError as error:
         problems.append(str(error))
     shared = folder / SKILLS_DIR
@@ -226,13 +220,3 @@ def _read_json(path: Path) -> object:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-
-
-def _toml(path: Path) -> dict[str, object]:
-    """Read a TOML file; missing means empty."""
-    if not path.is_file():
-        return {}
-    try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as error:
-        raise CliError(f"{path.name} is not valid TOML: {error}.") from error

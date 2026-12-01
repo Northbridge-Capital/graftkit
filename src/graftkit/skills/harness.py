@@ -1,6 +1,7 @@
 """The harnesses a root's skills can serve, and the skill folder each one reads.
 
-This table is the one place that knows where harnesses look. Adding a harness is a row.
+This table is the one place that knows where harnesses look. Adding a harness is a row here and
+its name in ``HarnessName``, which config validation needs as a type; a test keeps them equal.
 """
 
 from __future__ import annotations

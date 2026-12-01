@@ -24,7 +24,9 @@ from cli_interview_kit import CliError
 from graftkit.identity import env_var, user_folder
 
 GH_INSTALL = "Install the GitHub CLI (https://cli.github.com) and run `gh auth login`."
-_TIMEOUT_SECONDS = 300
+_TIMEOUT_SECONDS = 300  # a release tarball can be large
+CACHE_ENV = env_var("CACHE")
+"""Overrides where downloaded archives are cached."""
 _HTTP_STATUS = re.compile(r"HTTP (\d{3})")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 _HINTS = {
@@ -34,6 +36,7 @@ _HINTS = {
 }
 
 
+# Runtime-checkable because ``Context`` holds one: pydantic validates the field with isinstance.
 @runtime_checkable
 class Fetcher(Protocol):
     """What the skills commands need to know about a repository."""
@@ -57,9 +60,9 @@ class Fetcher(Protocol):
 class GitHubCLI:
     """A ``Fetcher`` over ``gh api``, downloading each commit at most once."""
 
-    def __init__(self, cache_dir: Path | None = None) -> None:
+    def __init__(self) -> None:
         self._archives: dict[tuple[str, str], dict[str, bytes]] = {}
-        self._cache = cache_dir if cache_dir is not None else default_cache_dir()
+        self._cache = default_cache_dir()
 
     def latest_release(self, repository: str) -> str:
         """Return the tag of a repository's latest release."""
@@ -70,10 +73,16 @@ class GitHubCLI:
 
     def resolve(self, repository: str, tag: str) -> str:
         """Return the commit a tag points to."""
-        sha = self._api(
-            f"repos/{repository}/commits/{tag}", "-H", "Accept: application/vnd.github.sha"
+        sha = (
+            self._api(
+                f"repos/{repository}/commits/{tag}", "-H", "Accept: application/vnd.github.sha"
+            )
+            .decode()
+            .strip()
         )
-        return sha.decode().strip()
+        if not _SHA.fullmatch(sha):
+            raise CliError(f"GitHub answered `{sha[:60]}` for {repository} {tag}, not a commit.")
+        return sha
 
     def files(self, repository: str, commit: str, folders: Iterable[str]) -> dict[str, bytes]:
         """Return the files under some folders at a commit, from one tarball download."""
@@ -84,8 +93,6 @@ class GitHubCLI:
 
     def _archive(self, repository: str, commit: str) -> bytes:
         """Return a commit's tarball, from the cache when it holds it."""
-        if not _SHA.fullmatch(commit):
-            return self._api(f"repos/{repository}/tarball/{commit}")
         path = self._cache / repository.replace("/", "__") / f"{commit}.tar.gz"
         if path.is_file():
             return path.read_bytes()
@@ -120,7 +127,7 @@ class GitHubCLI:
 
 def default_cache_dir() -> Path:
     """Return where downloaded archives are cached."""
-    if explicit := os.environ.get(env_var("CACHE")):
+    if explicit := os.environ.get(CACHE_ENV):
         return Path(explicit)
     return user_folder("cache")
 
@@ -144,7 +151,9 @@ def untar(archive: bytes) -> dict[str, bytes]:
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
         for member in tar:
             parts = PurePosixPath(member.name).parts[1:]
-            if not member.isfile() or not parts or ".." in parts:
+            # Only regular files, and only paths that stay inside the folder they are written to
+            # on every platform: no `..`, and no backslash, which Windows reads as a separator.
+            if not member.isfile() or not parts or ".." in parts or any("\\" in p for p in parts):
                 continue
             handle = tar.extractfile(member)
             if handle is not None:

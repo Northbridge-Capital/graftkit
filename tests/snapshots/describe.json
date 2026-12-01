@@ -1,0 +1,507 @@
+{
+  "version": 1,
+  "root": null,
+  "extension": null,
+  "problems": [],
+  "commands": [
+    {
+      "command": "graftkit describe",
+      "origin": "core",
+      "help": "List every command available in this root.",
+      "agent": "run",
+      "options": [
+        {
+          "flag": "--json",
+          "kind": "switch",
+          "help": "Print a JSON document with each command's options and questions."
+        }
+      ],
+      "interview": null
+    },
+    {
+      "command": "graftkit doctor",
+      "origin": "core",
+      "help": "Check the tools this CLI needs and this root.",
+      "agent": "run",
+      "options": [],
+      "interview": null
+    },
+    {
+      "command": "graftkit extension new",
+      "origin": "core",
+      "help": "Scaffold an extension with one example command and its tests.",
+      "agent": "run",
+      "options": [],
+      "interview": {
+        "version": 1,
+        "command": "graftkit extension new --yes",
+        "how_to_answer": {
+          "text": "--flag VALUE",
+          "select": "--flag CHOICE",
+          "multiselect": "repeat --flag CHOICE; omitted means every choice",
+          "confirm": "--flag or --no-flag",
+          "int": "--flag NUMBER",
+          "list": "repeat --flag VALUE",
+          "pairs": "repeat --flag KEY=VALUE",
+          "per_item": "repeat --flag ITEM=VALUE, one per item of items_from",
+          "custom": "see the question's custom kind under custom_kinds"
+        },
+        "procedure": [
+          "You are running this command for a user. Ask them the questions below, then run the command with their answers; do not answer for them.",
+          "Go through the questions in order, a few at a time, grouped by section, using whatever way of asking the user you have.",
+          "Skip a question whose when_all/when_any does not hold for the answers, options and facts so far.",
+          "Offer a select or multiselect question's choices (choices, choices_now, with their labels) as options and a confirm question as yes/no. For a free-text question, offer its suggestions_now as options and accept any other value the user gives.",
+          "Ask each applicable group once, as whether to keep its questions' defaults; ask the group's questions one by one only if the user wants a change. Do not bundle any other questions.",
+          "A required question must be answered. Do not ask a prompted: false question unless the user brings it up.",
+          "Before running, describe each consent that can apply and pass --yes only once the user has agreed to all of them. Consent does not carry over to another run.",
+          "Run `command` with one flag per answer, as how_to_answer shows; leave out the flag of an answer that kept its default.",
+          "If the run rejects a value, ask that question again with the error, then rerun."
+        ],
+        "rules": [
+          "Passing a flag for a question that does not apply fails the run.",
+          "Without its flag a question takes its default under --yes; a required question has no safe default.",
+          "A default may reference earlier answers ({name}) and, for per_item, {item}.",
+          "choices_from/items_from/suggestions_from name a dynamic source; choices_now, items_now and suggestions_now list its current values when it is local, otherwise the CLI checks the answer when it runs.",
+          "prompted false: a setting the terminal interview never asks.",
+          "consents: confirmations the run may need, given by --yes."
+        ],
+        "questions": [
+          {
+            "flag": "--name",
+            "key": "name",
+            "section": "extension",
+            "kind": "text",
+            "prompt": "Extension name",
+            "help": "Lowercase words joined by hyphens, usually the repository's.",
+            "choices": [],
+            "choices_from": null,
+            "flag_choices_from": null,
+            "items_from": null,
+            "labels": {},
+            "default": null,
+            "default_from": null,
+            "required": false,
+            "validator": "_valid_name",
+            "metavar": null,
+            "prompted": true,
+            "custom": null,
+            "suggestions_from": null,
+            "group": null,
+            "when_all": [],
+            "when_any": []
+          },
+          {
+            "flag": "--package",
+            "key": "package",
+            "section": "extension",
+            "kind": "text",
+            "prompt": "Package",
+            "help": "The importable package the extension goes in.",
+            "choices": [],
+            "choices_from": null,
+            "flag_choices_from": null,
+            "items_from": null,
+            "labels": {},
+            "default": null,
+            "default_from": null,
+            "required": false,
+            "validator": "_valid_package",
+            "metavar": null,
+            "prompted": true,
+            "custom": null,
+            "suggestions_from": null,
+            "group": null,
+            "when_all": [],
+            "when_any": []
+          }
+        ],
+        "custom_kinds": {},
+        "groups": {},
+        "consents": [],
+        "options": []
+      }
+    },
+    {
+      "command": "graftkit extension check",
+      "origin": "core",
+      "help": "Check this root's extension against the command standard.",
+      "agent": "run",
+      "options": [],
+      "interview": null
+    },
+    {
+      "command": "graftkit init",
+      "origin": "core",
+      "help": "Make the current folder a root: graftkit.toml, settings and a CI check.",
+      "agent": "run",
+      "options": [],
+      "interview": {
+        "version": 1,
+        "command": "graftkit init --yes",
+        "how_to_answer": {
+          "text": "--flag VALUE",
+          "select": "--flag CHOICE",
+          "multiselect": "repeat --flag CHOICE; omitted means every choice",
+          "confirm": "--flag or --no-flag",
+          "int": "--flag NUMBER",
+          "list": "repeat --flag VALUE",
+          "pairs": "repeat --flag KEY=VALUE",
+          "per_item": "repeat --flag ITEM=VALUE, one per item of items_from",
+          "custom": "see the question's custom kind under custom_kinds"
+        },
+        "procedure": [
+          "You are running this command for a user. Ask them the questions below, then run the command with their answers; do not answer for them.",
+          "Go through the questions in order, a few at a time, grouped by section, using whatever way of asking the user you have.",
+          "Skip a question whose when_all/when_any does not hold for the answers, options and facts so far.",
+          "Offer a select or multiselect question's choices (choices, choices_now, with their labels) as options and a confirm question as yes/no. For a free-text question, offer its suggestions_now as options and accept any other value the user gives.",
+          "Ask each applicable group once, as whether to keep its questions' defaults; ask the group's questions one by one only if the user wants a change. Do not bundle any other questions.",
+          "A required question must be answered. Do not ask a prompted: false question unless the user brings it up.",
+          "Before running, describe each consent that can apply and pass --yes only once the user has agreed to all of them. Consent does not carry over to another run.",
+          "Run `command` with one flag per answer, as how_to_answer shows; leave out the flag of an answer that kept its default.",
+          "If the run rejects a value, ask that question again with the error, then rerun."
+        ],
+        "rules": [
+          "Passing a flag for a question that does not apply fails the run.",
+          "Without its flag a question takes its default under --yes; a required question has no safe default.",
+          "A default may reference earlier answers ({name}) and, for per_item, {item}.",
+          "choices_from/items_from/suggestions_from name a dynamic source; choices_now, items_now and suggestions_now list its current values when it is local, otherwise the CLI checks the answer when it runs.",
+          "prompted false: a setting the terminal interview never asks.",
+          "consents: confirmations the run may need, given by --yes."
+        ],
+        "questions": [
+          {
+            "flag": "--harnesses",
+            "key": "harnesses",
+            "section": "skills",
+            "kind": "multiselect",
+            "prompt": "Harnesses",
+            "help": "The coding-agent harnesses this repository's skills serve.",
+            "choices": [
+              "claude",
+              "codex",
+              "copilot",
+              "cursor",
+              "opencode",
+              "pi"
+            ],
+            "choices_from": null,
+            "flag_choices_from": null,
+            "items_from": null,
+            "labels": {},
+            "default": null,
+            "default_from": null,
+            "required": false,
+            "validator": null,
+            "metavar": null,
+            "prompted": true,
+            "custom": null,
+            "suggestions_from": null,
+            "group": null,
+            "when_all": [],
+            "when_any": []
+          },
+          {
+            "flag": "--content-repository",
+            "key": "content_repository",
+            "section": "settings",
+            "kind": "text",
+            "prompt": "Content repository",
+            "help": "Shared skills, bundles and allow-list, `owner/name`; blank for none.",
+            "choices": [],
+            "choices_from": null,
+            "flag_choices_from": null,
+            "items_from": null,
+            "labels": {},
+            "default": "example/agent-skills",
+            "default_from": null,
+            "required": false,
+            "validator": "_optional_repository",
+            "metavar": null,
+            "prompted": true,
+            "custom": null,
+            "suggestions_from": null,
+            "group": null,
+            "when_all": [],
+            "when_any": []
+          },
+          {
+            "flag": "--workflow",
+            "key": "workflow",
+            "section": "ci",
+            "kind": "confirm",
+            "prompt": "Add the CI check workflow?",
+            "help": "Write the CI check that runs `skills sync --check` on every change.",
+            "choices": [],
+            "choices_from": null,
+            "flag_choices_from": null,
+            "items_from": null,
+            "labels": {},
+            "default": true,
+            "default_from": null,
+            "required": false,
+            "validator": null,
+            "metavar": null,
+            "prompted": true,
+            "custom": null,
+            "suggestions_from": null,
+            "group": null,
+            "when_all": [],
+            "when_any": []
+          }
+        ],
+        "custom_kinds": {},
+        "groups": {},
+        "consents": [],
+        "options": []
+      }
+    },
+    {
+      "command": "graftkit skills status",
+      "origin": "core",
+      "help": "Show every skill, where it comes from, and what needs attention.",
+      "agent": "run",
+      "options": [],
+      "interview": null
+    },
+    {
+      "command": "graftkit skills sync",
+      "origin": "core",
+      "help": "Install the sources' skills, link every skill for each harness, validate.",
+      "agent": "run",
+      "options": [
+        {
+          "flag": "--check",
+          "kind": "switch",
+          "help": "Change nothing and stay offline; fail on any difference or error."
+        },
+        {
+          "flag": "--force",
+          "kind": "switch",
+          "help": "Reinstall managed skills, replacing edits made by hand."
+        }
+      ],
+      "interview": null
+    },
+    {
+      "command": "graftkit skills update",
+      "origin": "core",
+      "help": "Move source versions to their latest release (or --to), then sync.",
+      "agent": "hand-off",
+      "options": [
+        {
+          "flag": "source",
+          "kind": "positional",
+          "help": "`shared` or a vendor; default every source this root pins."
+        },
+        {
+          "flag": "--to",
+          "kind": "value",
+          "help": "The tag to move to; needs a source."
+        },
+        {
+          "flag": "--pr",
+          "kind": "switch",
+          "help": "Make the update on a new branch and open a pull request with it."
+        }
+      ],
+      "interview": null
+    },
+    {
+      "command": "graftkit skills add",
+      "origin": "core",
+      "help": "Add a source's skills or bundles to this root, then sync.",
+      "agent": "run",
+      "options": [
+        {
+          "flag": "source",
+          "kind": "positional",
+          "help": "`shared`, or a vendor name."
+        },
+        {
+          "flag": "skills",
+          "kind": "positional",
+          "help": "Skill names."
+        },
+        {
+          "flag": "--bundle",
+          "kind": "append",
+          "help": "A shared bundle."
+        },
+        {
+          "flag": "--all",
+          "kind": "switch",
+          "help": "Every skill of a vendor."
+        }
+      ],
+      "interview": null
+    },
+    {
+      "command": "graftkit skills remove",
+      "origin": "core",
+      "help": "Remove skills, bundles or a whole source from this root, then sync.",
+      "agent": "run",
+      "options": [
+        {
+          "flag": "source",
+          "kind": "positional",
+          "help": "`shared`, or a vendor name."
+        },
+        {
+          "flag": "skills",
+          "kind": "positional",
+          "help": "Skill names."
+        },
+        {
+          "flag": "--bundle",
+          "kind": "append",
+          "help": "A shared bundle."
+        }
+      ],
+      "interview": null
+    },
+    {
+      "command": "graftkit skills promote",
+      "origin": "core",
+      "help": "Propose a skill to the content repository as a pull request.",
+      "agent": "hand-off",
+      "options": [
+        {
+          "flag": "skill",
+          "kind": "positional",
+          "help": "One of this root's own skills, or `vendor/skill`."
+        },
+        {
+          "flag": "--bundle",
+          "kind": "value",
+          "help": "Add it to this bundle."
+        }
+      ],
+      "interview": null
+    },
+    {
+      "command": "graftkit skills review",
+      "origin": "core",
+      "help": "In the content repository: pin bundled vendor skills, check the release.",
+      "agent": "run",
+      "options": [
+        {
+          "flag": "--check",
+          "kind": "switch",
+          "help": "Write nothing; fail if vendors.lock is out of date."
+        }
+      ],
+      "interview": null
+    },
+    {
+      "command": "graftkit skills vendors",
+      "origin": "core",
+      "help": "List the allow-listed vendors at the pinned content release.",
+      "agent": "run",
+      "options": [],
+      "interview": null
+    },
+    {
+      "command": "graftkit skills validate",
+      "origin": "core",
+      "help": "Check this root's own skills against the Agent Skills specification.",
+      "agent": "run",
+      "options": [],
+      "interview": null
+    },
+    {
+      "command": "graftkit skills new",
+      "origin": "core",
+      "help": "Create a skill in .agents/skills and link it.",
+      "agent": "run",
+      "options": [],
+      "interview": {
+        "version": 1,
+        "command": "graftkit skills new --yes",
+        "how_to_answer": {
+          "text": "--flag VALUE",
+          "select": "--flag CHOICE",
+          "multiselect": "repeat --flag CHOICE; omitted means every choice",
+          "confirm": "--flag or --no-flag",
+          "int": "--flag NUMBER",
+          "list": "repeat --flag VALUE",
+          "pairs": "repeat --flag KEY=VALUE",
+          "per_item": "repeat --flag ITEM=VALUE, one per item of items_from",
+          "custom": "see the question's custom kind under custom_kinds"
+        },
+        "procedure": [
+          "You are running this command for a user. Ask them the questions below, then run the command with their answers; do not answer for them.",
+          "Go through the questions in order, a few at a time, grouped by section, using whatever way of asking the user you have.",
+          "Skip a question whose when_all/when_any does not hold for the answers, options and facts so far.",
+          "Offer a select or multiselect question's choices (choices, choices_now, with their labels) as options and a confirm question as yes/no. For a free-text question, offer its suggestions_now as options and accept any other value the user gives.",
+          "Ask each applicable group once, as whether to keep its questions' defaults; ask the group's questions one by one only if the user wants a change. Do not bundle any other questions.",
+          "A required question must be answered. Do not ask a prompted: false question unless the user brings it up.",
+          "Before running, describe each consent that can apply and pass --yes only once the user has agreed to all of them. Consent does not carry over to another run.",
+          "Run `command` with one flag per answer, as how_to_answer shows; leave out the flag of an answer that kept its default.",
+          "If the run rejects a value, ask that question again with the error, then rerun."
+        ],
+        "rules": [
+          "Passing a flag for a question that does not apply fails the run.",
+          "Without its flag a question takes its default under --yes; a required question has no safe default.",
+          "A default may reference earlier answers ({name}) and, for per_item, {item}.",
+          "choices_from/items_from/suggestions_from name a dynamic source; choices_now, items_now and suggestions_now list its current values when it is local, otherwise the CLI checks the answer when it runs.",
+          "prompted false: a setting the terminal interview never asks.",
+          "consents: confirmations the run may need, given by --yes."
+        ],
+        "questions": [
+          {
+            "flag": "--name",
+            "key": "name",
+            "section": "skill",
+            "kind": "text",
+            "prompt": "Skill name",
+            "help": "Lowercase letters, digits and hyphens; also the folder name.",
+            "choices": [],
+            "choices_from": null,
+            "flag_choices_from": null,
+            "items_from": null,
+            "labels": {},
+            "default": null,
+            "default_from": null,
+            "required": true,
+            "validator": "_valid_name",
+            "metavar": null,
+            "prompted": true,
+            "custom": null,
+            "suggestions_from": null,
+            "group": null,
+            "when_all": [],
+            "when_any": []
+          },
+          {
+            "flag": "--description",
+            "key": "description",
+            "section": "skill",
+            "kind": "text",
+            "prompt": "Description",
+            "help": "What the skill does and when to use it; agents choose by it.",
+            "choices": [],
+            "choices_from": null,
+            "flag_choices_from": null,
+            "items_from": null,
+            "labels": {},
+            "default": null,
+            "default_from": null,
+            "required": true,
+            "validator": "non_empty",
+            "metavar": null,
+            "prompted": true,
+            "custom": null,
+            "suggestions_from": null,
+            "group": null,
+            "when_all": [],
+            "when_any": []
+          }
+        ],
+        "custom_kinds": {},
+        "groups": {},
+        "consents": [],
+        "options": []
+      }
+    }
+  ]
+}

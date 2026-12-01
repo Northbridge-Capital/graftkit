@@ -41,13 +41,17 @@ def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int
             if delegated is not None:
                 env = {**os.environ, DELEGATED_ENV: "1", ROOT_ENV: str(root)}
                 return (runner or run_delegated)(delegated, env)
-    except (CliError, FileNotFoundError) as error:
+    except CliError as error:
         console.error(str(error))
         return 1
-    context = Context.load(root)
+    return run_here(Context.load(root), args)
+
+
+def run_here(context: Context, args: Sequence[str]) -> int:
+    """Run a command in this process, warning first about anything the context did not load."""
     for problem in context.problems:
-        console.warning(f"{problem} Only core commands are available; see `{CLI_NAME} doctor`.")
-    return build_app(context).main(args)
+        Console().warning(f"{problem} Only core commands are available; see `{CLI_NAME} doctor`.")
+    return build_app(context).main(list(args))
 
 
 def _pop_root(args: list[str]) -> tuple[Path | None, list[str]]:

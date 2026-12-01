@@ -46,9 +46,9 @@ def test_outside_a_root_runs_the_global_commands(
 
 @pytest.mark.usefixtures("tools")
 def test_core_root_pinned_elsewhere_delegates_to_uvx(
-    make_root: Callable[[str], Path], monkeypatch: pytest.MonkeyPatch
+    graftkit_root: Callable[[str], Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    root = make_root('[cli]\ncore = "9.9.9"\n')
+    root = graftkit_root('[cli]\ncore = "9.9.9"\n')
     monkeypatch.chdir(root)
     runner = Recorder(code=7)
     assert main(["doctor"], runner) == 7
@@ -59,9 +59,9 @@ def test_core_root_pinned_elsewhere_delegates_to_uvx(
 
 
 def test_core_root_pinned_to_this_version_runs_here(
-    make_root: Callable[[str], Path], monkeypatch: pytest.MonkeyPatch
+    graftkit_root: Callable[[str], Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.chdir(make_root(f'[cli]\ncore = "{__version__}"\n'))
+    monkeypatch.chdir(graftkit_root(f'[cli]\ncore = "{__version__}"\n'))
     runner = Recorder()
     assert main(["describe"], runner) == 0
     assert runner.calls == []
@@ -69,9 +69,9 @@ def test_core_root_pinned_to_this_version_runs_here(
 
 @pytest.mark.usefixtures("tools")
 def test_extension_root_delegates_to_its_environment(
-    make_root: Callable[[str], Path], monkeypatch: pytest.MonkeyPatch, extension_module: str
+    graftkit_root: Callable[[str], Path], monkeypatch: pytest.MonkeyPatch, extension_module: str
 ) -> None:
-    root = make_root('[cli]\nextension = "fake"\n')
+    root = graftkit_root('[cli]\nextension = "fake"\n')
     monkeypatch.chdir(root)
     runner = Recorder()
     _ = main(["--root", str(root), "hello"], runner)
@@ -81,12 +81,12 @@ def test_extension_root_delegates_to_its_environment(
 
 
 def test_extension_root_inside_its_environment_runs_the_extension(
-    make_root: Callable[[str], Path],
+    graftkit_root: Callable[[str], Path],
     monkeypatch: pytest.MonkeyPatch,
     extension_module: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    root = make_root('[cli]\nextension = "fake"\n')
+    root = graftkit_root('[cli]\nextension = "fake"\n')
     monkeypatch.setattr(sys, "prefix", str(root / ".venv"))
     runner = Recorder()
     assert main([f"--root={root}", "hello", "--yes"], runner) == 0
@@ -95,9 +95,9 @@ def test_extension_root_inside_its_environment_runs_the_extension(
 
 
 def test_never_delegates_twice(
-    make_root: Callable[[str], Path], monkeypatch: pytest.MonkeyPatch
+    graftkit_root: Callable[[str], Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.chdir(make_root('[cli]\ncore = "9.9.9"\n'))
+    monkeypatch.chdir(graftkit_root('[cli]\ncore = "9.9.9"\n'))
     monkeypatch.setenv(DELEGATED_ENV, "1")
     runner = Recorder()
     assert main(["describe"], runner) == 0
@@ -105,22 +105,22 @@ def test_never_delegates_twice(
 
 
 def test_missing_uv_is_reported(
-    make_root: Callable[[str], Path],
+    graftkit_root: Callable[[str], Path],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.chdir(make_root('[cli]\ncore = "9.9.9"\n'))
+    monkeypatch.chdir(graftkit_root('[cli]\ncore = "9.9.9"\n'))
     monkeypatch.setattr(launcher.shutil, "which", lambda name: None)
     assert main(["describe"], Recorder()) == 1
     assert "install uv" in capsys.readouterr().err
 
 
 def test_invalid_config_runs_here_with_a_warning(
-    make_root: Callable[[str], Path],
+    graftkit_root: Callable[[str], Path],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.chdir(make_root("[cli]\n"))
+    monkeypatch.chdir(graftkit_root("[cli]\n"))
     runner = Recorder()
     assert main(["describe"], runner) == 0
     assert runner.calls == []
@@ -133,11 +133,11 @@ def test_bad_root_argument(args: list[str], capsys: pytest.CaptureFixture[str]) 
     assert capsys.readouterr().err
 
 
-def test_run_returns_the_exit_code() -> None:
+def test_run_delegated_returns_the_exit_code() -> None:
     assert launcher.run_delegated([sys.executable, "-c", "raise SystemExit(3)"], {}) == 3
 
 
-def test_run_interrupted(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_run_delegated_interrupted(monkeypatch: pytest.MonkeyPatch) -> None:
     def interrupt(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
         raise KeyboardInterrupt
 
@@ -146,13 +146,13 @@ def test_run_interrupted(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_custom_project_environment_counts_as_inside(
-    make_root: Callable[[str], Path],
+    graftkit_root: Callable[[str], Path],
     monkeypatch: pytest.MonkeyPatch,
     extension_module: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     del extension_module
-    root = make_root('[cli]\nextension = "fake"\n')
+    root = graftkit_root('[cli]\nextension = "fake"\n')
     monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", "build/env")
     monkeypatch.setattr(sys, "prefix", str(root / "build" / "env"))
     runner = Recorder()

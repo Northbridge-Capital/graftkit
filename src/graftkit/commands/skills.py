@@ -20,7 +20,8 @@ from rich.table import Table
 from graftkit.agent import RUN
 from graftkit.config import SHARED
 from graftkit.context import Context
-from graftkit.identity import CLI_NAME
+from graftkit.identity import CLI_NAME, CONFIG_FILE, LOCK_FILE
+from graftkit.skills.catalog import VENDORS_LOCK_FILE
 from graftkit.skills.generate import generated_skill
 from graftkit.skills.harness import CANONICAL_DIR, HARNESSES
 from graftkit.skills.links import LinkPlan
@@ -125,7 +126,7 @@ def command(context: Context, catalog: Catalog) -> Command:
                     Option(
                         dest="check",
                         kind="switch",
-                        help="Write nothing; fail if vendors.lock is out of date.",
+                        help=f"Write nothing; fail if {VENDORS_LOCK_FILE} is out of date.",
                     ),
                 ),
                 run=lambda i: _review(context, i),
@@ -176,10 +177,10 @@ def command(context: Context, catalog: Catalog) -> Command:
 
 def _workflow(context: Context, catalog: Catalog) -> SkillsWorkflow:
     """Return the workflow for the root, or explain why there is none."""
-    if context.repo is None:
-        raise CliError("Run this inside a repository with a valid graftkit.toml.")
     return SkillsWorkflow(
-        context.repo, context.github, lambda: generated_skill(describe(context, catalog()))
+        context.require_repo(),
+        context.github,
+        lambda: generated_skill(describe(context, catalog())),
     )
 
 
@@ -205,7 +206,7 @@ def _status(context: Context, catalog: Catalog, invocation: Invocation) -> None:
             "skills are not the reviewed ones."
         )
     if status.stale:
-        console.warning("graftkit.lock is out of date with graftkit.toml; run sync.")
+        console.warning(f"{LOCK_FILE} is out of date with {CONFIG_FILE}; run sync.")
     _render_links(console, status.links, applied=False)
 
 
@@ -234,10 +235,8 @@ def _update(context: Context, catalog: Catalog, invocation: Invocation) -> None:
 
 def _promote(context: Context, invocation: Invocation) -> None:
     """Propose a skill to the content repository."""
-    if context.repo is None:
-        raise CliError("Run this inside a repository with a valid graftkit.toml.")
     url = promote(
-        context.repo,
+        context.require_repo(),
         context.github,
         context.publisher,
         invocation.options["skill"],
@@ -260,7 +259,7 @@ def _review(context: Context, invocation: Invocation) -> None:
     if report.problems:
         raise CliError("; ".join(report.problems) + ".")
     state = "written" if report.changed and not check else "up to date"
-    invocation.console.success(f"vendors.lock {state}; the release passes review.")
+    invocation.console.success(f"{VENDORS_LOCK_FILE} {state}; the release passes review.")
 
 
 def _add(context: Context, catalog: Catalog, invocation: Invocation) -> None:

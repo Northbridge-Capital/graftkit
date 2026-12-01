@@ -19,7 +19,7 @@ SHA = "a" * 40
 def _tarball(files: dict[str, bytes]) -> bytes:
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
-        for path, data in {**files, "../evil": b"x"}.items():
+        for path, data in {**files, "../evil": b"x", "a\\..\\..\\evil": b"x"}.items():
             info = tarfile.TarInfo(f"top/{path}")
             info.size = len(data)
             tar.addfile(info, io.BytesIO(data))
@@ -48,6 +48,7 @@ def gh(monkeypatch: pytest.MonkeyPatch) -> FakeGh:
         {
             "repos/o/r/releases/latest": (0, b"v2\n", b""),
             "repos/o/r/commits/v2": (0, f"{SHA}\n".encode(), b""),
+            "repos/o/r/commits/v-bad": (0, b"<html>not json</html>\n", b""),
             f"repos/o/r/tarball/{SHA}": (
                 0,
                 _tarball({"skills/a/SKILL.md": b"a", "LICENSE": b"l"}),
@@ -64,8 +65,11 @@ def gh(monkeypatch: pytest.MonkeyPatch) -> FakeGh:
     return fake
 
 
-def test_answers_through_gh_api(gh: FakeGh, tmp_path: Path) -> None:
-    github = GitHubCLI(cache_dir=tmp_path)
+def test_answers_through_gh_api(
+    gh: FakeGh, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(fetch.CACHE_ENV, str(tmp_path))
+    github = GitHubCLI()
     assert github.latest_release("o/r") == "v2"
     assert github.resolve("o/r", "v2") == SHA
     assert github.files("o/r", SHA, ("skills",)) == {"skills/a/SKILL.md": b"a"}
@@ -73,7 +77,7 @@ def test_answers_through_gh_api(gh: FakeGh, tmp_path: Path) -> None:
     assert len(gh.calls) == 3
     assert (tmp_path / "o__r" / f"{SHA}.tar.gz").is_file()
     # A new process reads the archive from the cache, without asking GitHub.
-    assert GitHubCLI(cache_dir=tmp_path).files("o/r", SHA, ("",)) == {"LICENSE": b"l"}
+    assert GitHubCLI().files("o/r", SHA, ("",)) == {"LICENSE": b"l"}
     assert len(gh.calls) == 3
     assert gh.calls[1] == [
         "/usr/bin/gh",
@@ -107,19 +111,24 @@ def test_no_release() -> None:
 def test_cache_location_and_failures(
     gh: FakeGh, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("GRAFTKIT_CACHE", str(tmp_path / "c"))
+    monkeypatch.setenv(fetch.CACHE_ENV, str(tmp_path / "c"))
     assert fetch.default_cache_dir() == tmp_path / "c"
-    monkeypatch.delenv("GRAFTKIT_CACHE")
+    monkeypatch.delenv(fetch.CACHE_ENV)
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     assert fetch.default_cache_dir() == tmp_path / "graftkit"
     monkeypatch.delenv("XDG_CACHE_HOME")
     assert fetch.default_cache_dir() == Path.home() / ".cache" / "graftkit"
     blocked = tmp_path / "file"
     _ = blocked.write_text("not a folder")
-    assert GitHubCLI(cache_dir=blocked).files("o/r", SHA, ("",)) == {"LICENSE": b"l"}
-    gh.answers["repos/o/r/tarball/v2"] = gh.answers[f"repos/o/r/tarball/{SHA}"]
-    assert GitHubCLI(cache_dir=tmp_path / "x").files("o/r", "v2", ("",)) == {"LICENSE": b"l"}
-    assert not (tmp_path / "x").exists()
+    # A cache that cannot be written only costs a download next time.
+    monkeypatch.setenv(fetch.CACHE_ENV, str(blocked))
+    assert GitHubCLI().files("o/r", SHA, ("",)) == {"LICENSE": b"l"}
+
+
+@pytest.mark.usefixtures("gh")
+def test_an_answer_that_is_not_a_commit_is_refused() -> None:
+    with pytest.raises(CliError, match="not a commit"):
+        _ = GitHubCLI().resolve("o/r", "v-bad")
 
 
 def test_gh_missing_or_broken(monkeypatch: pytest.MonkeyPatch) -> None:

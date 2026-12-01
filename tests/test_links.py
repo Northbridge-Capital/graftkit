@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import get_args
 
 import pytest
 from cli_interview_kit import CliError
 
+from graftkit.skills.harness import HARNESSES, HarnessName
 from graftkit.skills.links import apply_links, link_target, plan_links, skill_names
 
 
@@ -112,3 +114,7 @@ def test_content_helpers(tmp_path: Path) -> None:
     remove_folder(tmp_path / "missing")
     remove_folder(tmp_path / "s")
     assert list(tmp_path.iterdir()) == []
+
+
+def test_the_harness_table_lists_exactly_the_harness_names() -> None:
+    assert set(HARNESSES) == set(get_args(HarnessName))

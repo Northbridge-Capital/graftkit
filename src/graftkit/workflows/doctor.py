@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-from collections.abc import Callable
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -24,26 +23,19 @@ class Check(BaseModel):
     detail: str = Field(description="What was found, or how to fix it.")
 
 
-GithubCheck = Callable[[Callable[[str], str | None]], Check]
-
-
-def run_checks(
-    context: Context,
-    which: Callable[[str], str | None] = shutil.which,
-    github: GithubCheck | None = None,
-) -> list[Check]:
+def run_checks(context: Context) -> list[Check]:
     """Check the tools the CLI needs and the root it runs in."""
     return [
-        check_tool("uv", which, "Install it from https://docs.astral.sh/uv/."),
-        check_tool("git", which, "Install git."),
-        (github or check_github)(which),
+        check_tool("uv", "Install it from https://docs.astral.sh/uv/."),
+        check_tool("git", "Install git."),
+        check_github(),
         *_root_checks(context),
     ]
 
 
-def check_tool(name: str, which: Callable[[str], str | None], fix: str) -> Check:
+def check_tool(name: str, fix: str) -> Check:
     """Check that a program is on the PATH and report its version."""
-    path = which(name)
+    path = shutil.which(name)
     if path is None:
         return Check(name=name, ok=False, detail=f"Not on the PATH. {fix}")
     try:
@@ -55,9 +47,9 @@ def check_tool(name: str, which: Callable[[str], str | None], fix: str) -> Check
     return Check(name=name, ok=result.returncode == 0, detail=result.stdout.strip() or path)
 
 
-def check_github(which: Callable[[str], str | None]) -> Check:
+def check_github() -> Check:
     """Check that ``gh`` is installed and logged in: the only way the CLI reaches GitHub."""
-    gh = which("gh")
+    gh = shutil.which("gh")
     if gh is None:
         return Check(name="gh", ok=False, detail=f"Not on the PATH. {GH_INSTALL}")
     try:
@@ -74,7 +66,7 @@ def check_github(which: Callable[[str], str | None]) -> Check:
 def _root_checks(context: Context) -> list[Check]:
     """Check the root's configuration and extension."""
     if context.root is None:
-        return [Check(name="root", ok=True, detail="No graftkit.toml: global commands only.")]
+        return [Check(name="root", ok=True, detail=f"No {CONFIG_FILE}: core commands only.")]
     checks = [Check(name="root", ok=True, detail=str(context.root))]
     problems = " ".join(context.problems)
     if context.repo is None:

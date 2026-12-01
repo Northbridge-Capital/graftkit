@@ -17,11 +17,11 @@ from graftkit.conformance import check_commands, check_extension
 from graftkit.context import Context
 from graftkit.testing import Result, assert_conformant, run
 
-CORE = '[cli]\ncore = "0.1.0"\n'
+from fake_sources import CORE
 
 
 def test_core_commands_follow_the_standard() -> None:
-    assert check_commands(build_app(Context.load(None)).commands, top_level_reserved=False) == []
+    assert check_commands(build_app(Context.load(None)).commands) == []
 
 
 @pytest.mark.parametrize(
@@ -31,7 +31,6 @@ def test_core_commands_follow_the_standard() -> None:
         (Command(name="a", help="no capital.", run=lambda i: None), "capital letter"),
         (Command(name="a", help="No period", run=lambda i: None), "end with a period"),
         (Command(name="a", help="L" + "o" * 80 + ".", run=lambda i: None), "the limit is 80"),
-        (Command(name="doctor", help="Mine.", run=lambda i: None), "reserved"),
     ],
 )
 def test_rules(command: Command, problem: str) -> None:
@@ -39,7 +38,7 @@ def test_rules(command: Command, problem: str) -> None:
     assert any(problem in message for message in problems), problems
 
 
-def test_duplicates_and_nested_options() -> None:
+def test_nested_options_are_checked() -> None:
     from cli_interview_kit import Option
 
     leaf = Command(
@@ -49,13 +48,41 @@ def test_duplicates_and_nested_options() -> None:
         run=lambda i: None,
     )
     group = Command(name="a", help="A group.", subcommands=(leaf,))
-    problems = check_commands([group, group])
-    assert "duplicate top-level commands: a" in problems
-    assert any("`a leaf` option `x`" in message for message in problems)
+    assert any("`a leaf` option `x`" in message for message in check_commands([group]))
+
+
+def _broken(make: Callable[[], tuple[Command, ...]]) -> Extension:
+    return Extension(name="broken", commands=lambda repo: make())
+
+
+@pytest.mark.parametrize(
+    ("make", "problem"),
+    [
+        (
+            lambda: (Command(name="x", help="X.", run=lambda i: None),) * 2,
+            "declares commands twice: x",
+        ),
+        (
+            lambda: (Command(name="doctor", help="Mine.", run=lambda i: None),),
+            "uses names the core reserves: doctor",
+        ),
+        (lambda: (Command(name="x", help="X."),), "declares an invalid command"),
+    ],
+)
+def test_a_broken_extension_is_reported_and_the_core_still_runs(
+    make: Callable[[], tuple[Command, ...]], problem: str, graftkit_root: Callable[[str], Path]
+) -> None:
+    root = graftkit_root('[cli]\nextension = "broken"\n')
+    extension = _broken(make)
+    assert any(problem in message for message in check_extension(extension, Repo.load(root)))
+    result = run(root, "doctor", extension=extension)
+    assert result.code == 1
+    assert problem in result.out + result.err
 
 
 def _package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, modules: dict[str, str]) -> str:
-    name = f"pkg_{abs(hash(tmp_path)) % 10**8}"
+    # tmp_path's name is unique per test, so no two tests import the same package name.
+    name = "pkg_" + "".join(c if c.isalnum() else "_" for c in tmp_path.name)
     commands = tmp_path / "site" / name / "commands"
     commands.mkdir(parents=True)
     _ = (commands.parent / "__init__.py").write_text("")
@@ -109,8 +136,8 @@ def test_from_package_errors(
     assert (
         "defines no `command" in check_extension(Extension.from_package("acme", package), repo)[0]
     )
-    with pytest.raises(CliError, match="Cannot import the commands package"):
-        _ = Extension.from_package("acme", "nb_missing_package.commands").commands(repo)
+    with pytest.raises(CliError, match="Cannot import `"):
+        _ = Extension.from_package("acme", "missing_package.commands").commands(repo)
     empty = Extension(name="acme", commands=lambda repo: ())
     assert check_extension(empty, repo) == ["extension `acme` has no commands"]
     with pytest.raises(AssertionError, match="has no commands"):
@@ -125,7 +152,7 @@ def _project(tmp_path: Path) -> Path:
         '[project]\nname = "acme-tools"\nversion = "0.1.0"\n\n'
         '[dependency-groups]\ndev = ["pytest>=8"]\n'
     )
-    _ = (project / "graftkit.toml").write_text('# mine\n[cli]\ncore = "0.1.0"\n')
+    _ = (project / "graftkit.toml").write_text("# mine\n" + CORE)
     return project
 
 
@@ -164,21 +191,19 @@ def test_extension_new_scaffolds_a_working_conformant_extension(
 
 
 @pytest.mark.parametrize(
-    ("setup", "message"),
+    ("setup", "package", "message"),
     [
-        ("no-root", "inside a repository"),
-        ("no-pyproject", "add pyproject.toml"),
-        ("no-package", "not found under src/"),
+        ("no-root", "acme_tools", "inside a repository"),
+        ("no-pyproject", "acme_tools", "add pyproject.toml"),
+        ("root", "nope", "not found under src/"),
     ],
 )
-def test_extension_new_errors(tmp_path: Path, setup: str, message: str) -> None:
+def test_extension_new_errors(tmp_path: Path, setup: str, package: str, message: str) -> None:
     project = _project(tmp_path)
     if setup == "no-pyproject":
         (project / "pyproject.toml").unlink()
     root: Path | None = None if setup == "no-root" else project
-    args = ["extension", "new", "--name", "acme", "--package", "acme_tools", "--yes"]
-    if setup == "no-package":
-        args[5] = "nope"
+    args = ["extension", "new", "--name", "acme", "--package", package, "--yes"]
     result: Result = run(root, *args)
     assert result.code == 1
     assert message in result.err

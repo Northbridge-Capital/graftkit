@@ -24,7 +24,7 @@ def _config(sources: Mapping[str, object]) -> SkillsConfig:
     return SkillsConfig.model_validate({"harnesses": ["claude"], "sources": sources})
 
 
-NB = {"version": "v1.0.0", "bundles": ["common"]}
+SHARED = {"version": "v1.0.0", "bundles": ["common"]}
 
 
 def test_no_sources_resolves_offline() -> None:
@@ -34,7 +34,7 @@ def test_no_sources_resolves_offline() -> None:
 
 
 def test_bundle_with_shared_and_reviewed_vendor_skills() -> None:
-    resolution = resolve(_config({"shared": NB}), standard(), "0.1.0")
+    resolution = resolve(_config({"shared": SHARED}), standard(), "0.1.0")
     assert sorted(resolution.skills) == ["alpha", "git-commit"]
     assert resolution.skills["alpha"].source == "acme"
     assert "references/a.md" in resolution.skills["alpha"].files
@@ -47,7 +47,7 @@ def test_bundle_with_shared_and_reviewed_vendor_skills() -> None:
 
 def test_direct_vendor_all_with_exclude_and_override() -> None:
     sources = {
-        "shared": {**NB, "skills": ["python-style"]},
+        "shared": {**SHARED, "skills": ["python-style"]},
         "acme": {"version": "v2", "skills": ["*"], "exclude": ["gamma"]},
     }
     resolution = resolve(_config(sources), standard(), "0.1.0")
@@ -58,7 +58,7 @@ def test_direct_vendor_all_with_exclude_and_override() -> None:
 
 
 def test_exclude_bundled_vendor_skill() -> None:
-    sources = {"shared": {**NB, "exclude": ["acme/alpha"]}}
+    sources = {"shared": {**SHARED, "exclude": ["acme/alpha"]}}
     resolution = resolve(_config(sources), standard(), "0.1.0")
     assert sorted(resolution.skills) == ["git-commit"]
     assert "acme" not in resolution.lock.sources
@@ -68,7 +68,7 @@ def test_moved_tag_fails() -> None:
     fetcher = standard()
     _ = fetcher.publish(VENDOR_REPO, "v1", vendor_release("alpha", extra="moved"))
     with pytest.raises(CliError, match="the tag moved"):
-        _ = resolve(_config({"shared": NB}), fetcher, "0.1.0")
+        _ = resolve(_config({"shared": SHARED}), fetcher, "0.1.0")
 
 
 def test_changed_content_fails() -> None:
@@ -76,18 +76,18 @@ def test_changed_content_fails() -> None:
     commit = fetcher.tags[VENDOR_REPO]["v1"]
     fetcher.commits[commit]["skills/alpha/SKILL.md"] = b"tampered"
     with pytest.raises(CliError, match="differ from what"):
-        _ = resolve(_config({"shared": NB}), fetcher, "0.1.0")
+        _ = resolve(_config({"shared": SHARED}), fetcher, "0.1.0")
 
 
 @pytest.mark.parametrize(
     ("sources", "message"),
     [
         ({"shared": {"version": "v1.0.0", "bundles": ["comon"]}}, "did you mean `common`"),
-        ({"shared": {**NB, "exclude": ["nothing"]}}, "no selected bundle has"),
-        ({"shared": {**NB, "skills": ["python-styl"]}}, "no shared skill `python-styl`"),
-        ({"shared": NB, "other": {"version": "v1", "skills": ["x"]}}, "not on the allow-list"),
+        ({"shared": {**SHARED, "exclude": ["nothing"]}}, "no selected bundle has"),
+        ({"shared": {**SHARED, "skills": ["python-styl"]}}, "no shared skill `python-styl`"),
+        ({"shared": SHARED, "other": {"version": "v1", "skills": ["x"]}}, "not on the allow-list"),
         (
-            {"shared": NB, "acme": {"version": "v1", "skills": ["alfa"]}},
+            {"shared": SHARED, "acme": {"version": "v1", "skills": ["alfa"]}},
             "did you mean `alpha`",
         ),
         ({"shared": {"version": "v9.9.9"}}, "404"),
@@ -127,6 +127,7 @@ def test_clash_between_sources() -> None:
         ({"bundles": "[bundles.x]\nskills = 3\n"}, "not a valid content release"),
         ({"bundles": "[bundles\n"}, "not valid TOML"),
         ({"vendors": '[vendors.Bad]\nrepository = "a/b"\n'}, "invalid vendor name"),
+        ({"shared": ("git-commit", "Bad_Name")}, "invalid shared skill name `Bad_Name`"),
     ],
 )
 def test_broken_content_release(kwargs: dict[str, object], message: str) -> None:
@@ -145,7 +146,7 @@ def test_not_a_content_repository() -> None:
 
 def test_repo_pin_at_the_reviewed_version_is_verified_not_an_override() -> None:
     fetcher = standard()
-    sources = {"shared": NB, "acme": {"version": "v1", "skills": ["beta"]}}
+    sources = {"shared": SHARED, "acme": {"version": "v1", "skills": ["beta"]}}
     acme = resolve(_config(sources), fetcher, "0.1.0").lock.sources["acme"]
     assert (acme.pinned_by, acme.overrides) == ("repo", None)
     commit = fetcher.tags[VENDOR_REPO]["v1"]
@@ -190,3 +191,24 @@ def test_upstream_skills_with_the_same_name_fail() -> None:
     files = {"plugins/a/skills/one/SKILL.md": b"", "plugins/b/skills/one/SKILL.md": b""}
     with pytest.raises(CliError, match="Two skills below `plugins` are named `one`"):
         _ = upstream_skills(files, "plugins")
+
+
+def test_a_source_skill_with_the_generated_name_is_refused() -> None:
+    fetcher = standard()
+    _ = content_release(fetcher, "v1.1.0", shared=("git-commit", "graftkit"))
+    with pytest.raises(CliError, match="the name of the skill graftkit generates"):
+        _ = resolve(
+            _config({"shared": {"version": "v1.1.0", "skills": ["graftkit"]}}), fetcher, "0.1.0"
+        )
+
+
+def test_vendor_folders_that_are_not_valid_skill_names_are_not_skills() -> None:
+    fetcher = standard()
+    _ = fetcher.publish(VENDOR_REPO, "v3", vendor_release("alpha", ".hidden", "Upper"))
+    sources = {"shared": SHARED, "acme": {"version": "v3", "skills": ["*"]}}
+    assert set(resolve(_config(sources), fetcher, "0.1.0").skills) == {"alpha", "git-commit"}
+
+
+def test_the_fake_github_reports_an_unknown_commit_as_gh_does() -> None:
+    with pytest.raises(CliError, match="HTTP 404"):
+        _ = FakeGitHub().files("o/r", "0" * 40, ("",))

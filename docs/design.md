@@ -1,0 +1,86 @@
+# Design
+
+## How it works
+
+```
+graftkit <args>                         launcher.main
+  -> locate the root: --root, GRAFTKIT_ROOT, or the nearest graftkit.toml going up
+  -> delegate to the version the root pins, unless this process already is it
+       [cli] core = "X.Y.Z"   -> uvx --from graftkit==X.Y.Z graftkit <args>
+       [cli] extension = "n"  -> uv run --project <root> --frozen graftkit <args>
+       (GRAFTKIT_DELEGATED marks the child, so it never delegates again)
+  -> run_here: Context.load(root)        the root, its settings, its extension, or why not
+       -> build_app: the core commands, then the extension's
+       -> cli-interview-kit App.main     flags, interview, --questions, consents, exit code
+```
+
+A broken `graftkit.toml` or extension never stops the core: `Context` records the problem,
+the core commands still run, and `doctor` reports it.
+
+## Modules
+
+```
+launcher       find the root, run the pinned version, never twice
+context        what the core knows before any command runs: root, extension, settings, GitHub
+app            one App from the core commands and the extension's
+commands/      declarations and rendering only, one module per command
+workflows/     what the commands do: take values, return reports, never print
+conformance    the command standard, for the core and every extension
+agent          the agent policy annotation
+extension      loading extensions from entry points; Extension.from_package
+config, settings, root, identity, patterns, models
+               graftkit.toml, the settings layers, the root, the names, the formats
+skills/        the skills engine
+  catalog        a content release: shared skills, bundles, allow-list, vendors.lock
+  resolve        sources -> exact files and a lock (network, no writes)
+  install        plan and apply changes under the ownership rules
+  lock           graftkit.lock
+  links          one link per skill for each harness that needs it
+  spec           the Agent Skills specification
+  generate       the generated graftkit skill
+  fetch, publish GitHub through gh: read releases, open pull requests
+testing/       public test helpers and the pytest plugin
+```
+
+## Decisions
+
+- **The command name, file names and variables derive from one constant** (`identity.CLI_NAME`).
+  The core names no organisation and no repository: those are settings
+  ([settings](settings.md)), so the same package serves every organisation.
+- **Extensions are entry points** in the `graftkit.extensions` group, loaded inside the
+  repository's own environment. An extension pins the core like any other dependency, in its
+  `uv.lock`, so a repository's commands and its core move together.
+- **One mechanical standard for every command**, the core's included (`conformance`). A
+  repository's CLI reads like every other one, and agents can rely on the shape.
+- **The agent policy is declared on each command** as a `graftkit.agent` annotation, which
+  cli-interview-kit carries without interpreting. Undeclared means `hand-off`.
+- **Local skills are discovered, not declared.** A folder in `.agents/skills` that no lock entry
+  owns is the repository's own. Listing them as well would be a second source of truth.
+- **Bundles may contain vendor skills.** The content release pins each one by commit and content
+  hash in `vendors.lock`, so a moved tag or a changed skill fails before anything is written.
+- **The lock is JSON**, written by the tool and never edited by hand; tags are labels, the
+  commit and the content hashes are the truth.
+- **GitHub only through the GitHub CLI.** graftkit never handles a token; authentication is
+  whatever `gh auth login` (or `GH_TOKEN` in CI) set up.
+- **Each repository carries its own small CI workflow** (`graftkit init`). All logic lives in
+  the CLI, so there is no shared workflow to version.
+- **An in-house scaffold** (`string.Template`) instead of a template engine: conformance checks,
+  not template updates, keep older extensions on the standard.
+
+## Trade-offs
+
+- **Symbolic links for harnesses that do not read `.agents/skills`.** One link per skill shows a
+  skill placed straight into a harness folder as a stray. Windows needs `core.symlinks`.
+- **`sync --check` is offline.** It trusts the lock and the hashes on disk; it does not ask
+  GitHub whether a newer release exists. That is `skills update`, run on purpose.
+- **A vendor's `skills_path` is searched at any depth,** so vendors that group skills by plugin
+  need one allow-list entry. A folder whose name is not a valid skill name is not a skill.
+- **Python extensions only.** The extension mechanism is Python entry points; another
+  language's commands can be wrapped by a Python command.
+
+## Extending
+
+- **A harness:** a row in `skills/harness.py` and its name in `HarnessName`.
+- **A core command:** a module in `commands/` defining `command(context)`, its logic in
+  `workflows/`, added in `app.py`; it follows the same standard as an extension's.
+- **A repository's commands:** an extension; see [Writing an extension](extending.md).

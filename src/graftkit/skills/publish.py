@@ -19,7 +19,10 @@ from cli_interview_kit import CliError
 
 from graftkit.skills.fetch import GH_INSTALL
 
+_TIMEOUT_SECONDS = 600  # a clone or push of a large repository can take minutes
 
+
+# Runtime-checkable because ``Context`` holds one: pydantic validates the field with isinstance.
 @runtime_checkable
 class Publisher(Protocol):
     """What the commands need to open pull requests."""
@@ -59,7 +62,9 @@ class GhPublisher:
         self, root: Path, branch: str, title: str, body: str, apply: Callable[[], None]
     ) -> str:
         """Apply a change in the current checkout on a new branch and open a pull request."""
-        if _run("git", "status", "--porcelain", cwd=root).strip():
+        # Untracked files count, whatever status.showUntrackedFiles says: a failed change is
+        # rolled back with `git clean`, which must find nothing of the user's to delete.
+        if _run("git", "status", "--porcelain", "--untracked-files=all", cwd=root).strip():
             raise CliError("The checkout has uncommitted changes; commit or stash them first.")
         original = _run("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=root).strip()
         _ = _run("git", "switch", "-c", branch, cwd=root)
@@ -117,7 +122,12 @@ def _run(program: str, *args: str, cwd: Path | None = None) -> str:
         raise CliError(f"`{program}` is not on the PATH. {hint}")
     try:
         result = subprocess.run(  # noqa: S603 -- a resolved path, arguments from code
-            [path, *args], capture_output=True, text=True, check=False, cwd=cwd, timeout=600
+            [path, *args],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=cwd,
+            timeout=_TIMEOUT_SECONDS,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise CliError(f"`{program} {args[0]}` did not run: {error}.") from error

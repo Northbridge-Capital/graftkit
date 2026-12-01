@@ -26,6 +26,8 @@ def command(repo: Repo) -> Command:
     return Command(
         name="hello",
         help="Greet someone from this repository.",
+        # An agent may run it itself; without this, agents hand the command to the user.
+        annotations={"$cli.agent": "run"},
         interview=Interview(
             questions=(
                 Question(

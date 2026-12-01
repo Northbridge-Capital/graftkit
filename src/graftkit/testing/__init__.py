@@ -26,15 +26,14 @@ from typing import TYPE_CHECKING
 from cli_interview_kit import CliError
 from pydantic import BaseModel, ConfigDict
 
-from graftkit.app import build_app
 from graftkit.conformance import check_extension
 from graftkit.context import Context
-from graftkit.extension import Extension, extension_commands
+from graftkit.extension import Extension
 from graftkit.identity import CONFIG_FILE, env_var
-from graftkit.launcher import DELEGATED_ENV
+from graftkit.launcher import DELEGATED_ENV, run_here
 from graftkit.root import ROOT_ENV, Repo
 from graftkit.settings import CONFIG_ENV, Settings
-from graftkit.skills.fetch import Fetcher, select_files
+from graftkit.skills.fetch import CACHE_ENV, Fetcher, select_files
 from graftkit.skills.publish import Publisher
 
 if TYPE_CHECKING:
@@ -56,7 +55,7 @@ def isolate(monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:
     monkeypatch.delenv(ROOT_ENV, raising=False)
     monkeypatch.delenv(DELEGATED_ENV, raising=False)
     monkeypatch.setenv(CONFIG_ENV, str(folder / "no-user-config.toml"))
-    monkeypatch.setenv(env_var("CACHE"), str(folder / "cache"))
+    monkeypatch.setenv(CACHE_ENV, str(folder / "cache"))
     for name in Settings.model_fields:
         monkeypatch.delenv(env_var(name), raising=False)
 
@@ -115,7 +114,8 @@ def run(
         The root, or None to run outside any repository.
     extension
         An extension to use as the root's, instead of loading it from its entry point:
-        lets an extension test its commands before its package is installed.
+        lets an extension test its commands before its package is installed. Ignored outside
+        a root. A broken one is reported as the CLI reports any broken extension.
     github
         Read access to GitHub, e.g. a ``FakeGitHub``; default the real ``gh``.
     publisher
@@ -127,21 +127,13 @@ def run(
     -------
     The result.
     """
-    context = Context.load(root, github, publisher)
-    if extension is not None and context.repo is not None:
-        context = context.model_copy(
-            update={
-                "extension": extension,
-                "commands": extension_commands(extension, context.repo),
-                "problems": (),
-            }
-        )
+    context = Context.load(root, github, publisher, extension)
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         try:
-            code = build_app(context).main(list(args))
+            code = run_here(context, list(args))
         except SystemExit as exit_:  # argparse usage errors
-            code = exit_.code if isinstance(exit_.code, int) else 2
+            code = 0 if exit_.code is None else exit_.code if isinstance(exit_.code, int) else 2
     return Result(code=code, out=out.getvalue(), err=err.getvalue())
 
 
@@ -268,5 +260,13 @@ class FakeGitHub:
         Returns
         -------
         The files by path from the repository root.
+
+        Raises
+        ------
+        CliError
+            If the commit was never published, as ``gh`` reports an unknown commit.
         """
+        if commit not in self.commits:
+            raise CliError(f"`gh api repos/{repository}/tarball/{commit}` failed: HTTP 404.")
+
         return select_files(self.commits[commit], folders)

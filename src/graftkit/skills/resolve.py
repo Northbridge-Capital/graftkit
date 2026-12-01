@@ -10,17 +10,20 @@ from __future__ import annotations
 
 import difflib
 from collections.abc import Iterable
+from typing import cast
 
 from cli_interview_kit import CliError
 from pydantic import BaseModel, ConfigDict, Field
 
 from graftkit.config import SHARED, SharedSource, SkillsConfig, VendorSource
+from graftkit.identity import CLI_NAME
 from graftkit.settings import Settings
-from graftkit.skills.catalog import ROOT_FILES, SKILLS_DIR, Catalog, Vendor, parse_catalog
+from graftkit.skills.catalog import SKILLS_DIR, Catalog, Vendor, parse_catalog, vendor_skills
 from graftkit.skills.content import content_hash
 from graftkit.skills.fetch import Fetcher
+from graftkit.skills.generate import GENERATED_SKILL
 from graftkit.skills.lock import Lock, LockedSource, fingerprint
-from graftkit.skills.spec import SKILL_FILE
+from graftkit.skills.spec import SKILL_FILE, is_valid_name
 
 LICENSES_DIR = ".agents/licenses"
 """Where each vendor's licence files are kept, one folder per vendor."""
@@ -32,7 +35,6 @@ class Wanted(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    name: str = Field(description="The skill's name and folder.")
     source: str = Field(description="The source that provides it.")
     files: dict[str, bytes] = Field(description="Its files by path relative to its folder.")
     hash: str = Field(description="The content hash of its files.")
@@ -46,7 +48,6 @@ class Resolution(BaseModel):
     skills: dict[str, Wanted] = Field(description="Wanted skills by name.")
     legal: dict[str, dict[str, bytes]] = Field(description="Licence files by vendor name.")
     lock: Lock = Field(description="The lock recording this resolution.")
-    catalog: Catalog | None = Field(description="The content release, if the root uses one.")
 
 
 def resolve(
@@ -56,14 +57,14 @@ def resolve(
     inputs = fingerprint(skills)
     source = skills.shared
     if source is None:
-        return Resolution(skills={}, legal={}, lock=Lock(inputs=inputs, sources={}), catalog=None)
+        return Resolution(skills={}, legal={}, lock=Lock(inputs=inputs, sources={}))
     catalog = load_catalog(source, fetcher, core_version, settings)
     wanted: dict[str, Wanted] = {}
     locked: dict[str, LockedSource] = {}
     shared, bundled = _shared_selection(source, catalog)
     for name in sorted(shared):
         files = catalog.shared[name]
-        wanted[name] = Wanted(name=name, source=SHARED, files=files, hash=content_hash(files))
+        wanted[name] = Wanted(source=SHARED, files=files, hash=content_hash(files))
     locked[SHARED] = LockedSource(
         repository=catalog.repository,
         tag=catalog.tag,
@@ -72,11 +73,6 @@ def resolve(
     )
     legal: dict[str, dict[str, bytes]] = {}
     for vendor_name in sorted(set(bundled) | set(skills.vendors)):
-        if vendor_name not in catalog.vendors:
-            raise CliError(
-                f"Vendor `{vendor_name}` is not on the allow-list of {catalog.repository} "
-                f"{catalog.tag}. Allow-listed: {', '.join(sorted(catalog.vendors)) or 'none'}."
-            )
         entry, files, licence = _vendor(
             vendor_name,
             catalog,
@@ -92,14 +88,15 @@ def resolve(
                     f"Skill `{name}` comes from both `{wanted[name].source}` and "
                     f"`{vendor_name}`; exclude one of them."
                 )
-            wanted[name] = Wanted(
-                name=name, source=vendor_name, files=skill_files, hash=entry.skills[name]
-            )
+            wanted[name] = Wanted(source=vendor_name, files=skill_files, hash=entry.skills[name])
         locked[vendor_name] = entry
         legal[vendor_name] = licence
-    return Resolution(
-        skills=wanted, legal=legal, lock=Lock(inputs=inputs, sources=locked), catalog=catalog
-    )
+    if GENERATED_SKILL in wanted:
+        raise CliError(
+            f"`{wanted[GENERATED_SKILL].source}` provides a skill named `{GENERATED_SKILL}`, the "
+            f"name of the skill {CLI_NAME} generates; exclude it."
+        )
+    return Resolution(skills=wanted, legal=legal, lock=Lock(inputs=inputs, sources=locked))
 
 
 def load_catalog(
@@ -109,11 +106,7 @@ def load_catalog(
     repository = settings.require("content_repository")
     commit = fetcher.resolve(repository, source.version)
     files = fetcher.files(repository, commit, ("", SKILLS_DIR))
-    root_files = {path: data for path, data in files.items() if path in ROOT_FILES}
-    skill_files = {path: data for path, data in files.items() if path.startswith(f"{SKILLS_DIR}/")}
-    return parse_catalog(
-        repository, source.version, commit, {**root_files, **skill_files}, core_version
-    )
+    return parse_catalog(repository, source.version, commit, files, core_version)
 
 
 def _shared_selection(
@@ -133,12 +126,7 @@ def _shared_selection(
         if name not in catalog.shared:
             raise CliError(f"{where} has no shared skill `{name}`{_closest(name, catalog.shared)}.")
     shared = {entry for entry in entries if "/" not in entry} | set(source.skills)
-    bundled: dict[str, set[str]] = {}
-    for entry in entries:
-        vendor, _, skill = entry.rpartition("/")
-        if vendor:
-            bundled.setdefault(vendor, set()).add(skill)
-    return shared, bundled
+    return shared, vendor_skills(entries)
 
 
 def _vendor(
@@ -149,12 +137,12 @@ def _vendor(
     fetcher: Fetcher,
 ) -> tuple[LockedSource, dict[str, dict[str, bytes]], dict[str, bytes]]:
     """Resolve one vendor: its lock entry, its skills' files and its licence files."""
-    vendor: Vendor = catalog.vendors[name]
+    vendor: Vendor = catalog.vendor(name)
     if direct is not None:
         tag, pinned_by = direct.version, "repo"
     else:
-        # A bundled vendor always has a version: parse_catalog checks it.
-        tag, pinned_by = vendor.version or "", f"{SHARED}@{catalog.tag}"
+        # parse_catalog has checked that every vendor a bundle uses has a version.
+        tag, pinned_by = cast("str", vendor.version), f"{SHARED}@{catalog.tag}"
     commit = fetcher.resolve(vendor.repository, tag)
     upstream = fetcher.files(vendor.repository, commit, ("", vendor.skills_path))
     available = upstream_skills(upstream, vendor.skills_path)
@@ -191,7 +179,9 @@ def _vendor(
 
 # A skill is any folder below ``skills_path`` that holds a ``SKILL.md``, at any depth, so one path
 # covers a vendor that groups its skills (``plugins/<plugin>/skills/<skill>``). A skill's own
-# subfolders belong to it, even if they hold a ``SKILL.md`` themselves.
+# subfolders belong to it, even if they hold a ``SKILL.md`` themselves. A folder whose name is not
+# a valid skill name is not a skill (the specification ties the name to the folder): it is skipped,
+# so it can never become a folder name in a root or need excluding.
 def upstream_skills(files: dict[str, bytes], skills_path: str) -> dict[str, dict[str, bytes]]:
     """Return a vendor release's skills by name, each with its files."""
     prefix = f"{skills_path.strip('/')}/"
@@ -208,6 +198,8 @@ def upstream_skills(files: dict[str, bytes], skills_path: str) -> dict[str, dict
     skills: dict[str, dict[str, bytes]] = {}
     for folder in outermost:
         name = folder.rpartition("/")[2]
+        if not is_valid_name(name):
+            continue
         if name in skills:
             raise CliError(f"Two skills below `{skills_path}` are named `{name}`.")
         skills[name] = {

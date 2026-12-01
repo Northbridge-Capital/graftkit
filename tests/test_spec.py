@@ -85,6 +85,7 @@ def test_missing_sibling_is_a_warning(tmp_path: Path) -> None:
         ("---\nname: s\ndescription: d\nmetadata: {a: 1}\n---\nbody\n", "`metadata` must map"),
         ("---\nname: s\ndescription: d\n---\n[x](missing.md)\n", "does not resolve to a file"),
         ("---\nname: s\ndescription: d\n---\n[x](../../outside.md)\n", "points outside"),
+        ("---\nname: s\ndescription: d\n---\n[x](../)\n", "points outside"),
         ("---\nname: s\ndescription: d\n---\n[x](../t/none.md)\n", "in skill `t`"),
     ],
 )

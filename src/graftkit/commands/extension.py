@@ -10,7 +10,7 @@ from cli_interview_kit import CliError, Command, Interview, Invocation, Question
 from graftkit.agent import RUN
 from graftkit.conformance import check_extension
 from graftkit.context import Context
-from graftkit.identity import CLI_NAME
+from graftkit.identity import CLI_NAME, CONFIG_FILE
 from graftkit.workflows.extension import (
     NAME,
     PACKAGE,
@@ -83,12 +83,14 @@ def _valid_package(value: str) -> str:
 def _new(context: Context, invocation: Invocation) -> None:
     """Scaffold an extension in the current root."""
     if context.root is None:
-        raise CliError("Run this inside a repository with a graftkit.toml.")
+        raise CliError(f"Run this inside a repository with a {CONFIG_FILE}.")
     written = scaffold(context.root, invocation.answers["name"], invocation.answers["package"])
     console = invocation.console
     for path in written:
         console.info(f"created {path}")
-    console.info("registered the entry point in pyproject.toml; set [cli] extension")
+    console.info(
+        f"registered the entry point in pyproject.toml and set [cli] extension in {CONFIG_FILE}"
+    )
     console.success(
         f"Next: `uv sync`, then `{CLI_NAME} hello` and `uv run pytest tests/{CLI_NAME}`."
     )

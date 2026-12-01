@@ -1,5 +1,11 @@
 # graftkit
 
+[![CI](https://github.com/Northbridge-Capital/graftkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Northbridge-Capital/graftkit/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/graftkit?style=flat)](https://pypi.org/project/graftkit/)
+[![Python](https://img.shields.io/pypi/pyversions/graftkit?style=flat)](https://pypi.org/project/graftkit/)
+[![Docs](https://img.shields.io/badge/docs-latest-blue)](https://northbridge-capital.github.io/graftkit/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/Northbridge-Capital/graftkit/blob/main/LICENSE)
+
 One CLI core for every repository, with each repository grafting on its own commands and agent
 skills. Works for people at a terminal, for CI, and for AI coding agents (Claude Code, Codex,
 Copilot, Cursor, opencode, pi, or your own harness).
@@ -80,9 +86,10 @@ skills = ["*"]
 exclude = ["databricks-serverless-migration"]
 ```
 
-A skill folder the lock does not own is the repository's own and is never touched. Vendor
-skills are verified against the commit and content hash the content release reviewed, so a
-moved tag fails instead of installing something new.
+A skill folder the lock does not own is the repository's own and is never touched. Every
+managed skill is locked by commit and content hash. Vendor skills that come through a bundle are
+also checked against what the content release reviewed, so a moved tag or changed content fails
+before anything is written; a vendor a repository pins itself is that repository's review.
 
 ### The content repository
 
@@ -116,8 +123,15 @@ the same.
 
 ## Documentation
 
-<https://northbridge-capital.github.io/graftkit/>: writing an extension, settings,
-architecture, and the API reference.
+<https://northbridge-capital.github.io/graftkit/>:
+
+- [Writing an extension](https://northbridge-capital.github.io/graftkit/extending.html)
+- [Settings](https://northbridge-capital.github.io/graftkit/settings.html)
+- [API reference](https://northbridge-capital.github.io/graftkit/api.html)
+- [Requirements](https://northbridge-capital.github.io/graftkit/requirements.html): what it
+  must do, each verified by a test
+- [Design](https://northbridge-capital.github.io/graftkit/design.html): how it works, and the
+  decisions behind it
 
 ## Development
 
@@ -130,6 +144,6 @@ just lint   # ruff, ruff format, basedpyright
 just test   # pytest with coverage
 ```
 
-## Licence
+## License
 
-MIT. graftkit is maintained by Northbridge Capital.
+MIT. graftkit is maintained by [Northbridge Capital](https://github.com/Northbridge-Capital).
