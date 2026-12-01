@@ -69,7 +69,11 @@ def _entries(command: Command, path: tuple[str, ...], origin: str) -> Iterator[C
             help=command.help,
             agent=policy(command),
             options=tuple(options),
-            interview=command.interview.document(line, options) if command.interactive else None,
+            interview=(
+                command.interview.document(line, options, command.annotations)
+                if command.interactive
+                else None
+            ),
         )
     for sub in command.subcommands:
         yield from _entries(sub, path, origin)
