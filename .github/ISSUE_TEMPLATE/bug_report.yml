@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `pip show REPLACE_ME`, or the tag/commit you're on.
+      description: Output of `pip show graftkit`, or the tag/commit you're on.
     validations:
       required: true
   - type: textarea

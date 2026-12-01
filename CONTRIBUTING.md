@@ -190,7 +190,7 @@ The `Release` workflow publishes with PyPI **trusted publishing** (GitHub's OIDC
 token or secret is stored anywhere. It relies on two settings outside this repository's code:
 
 - A trusted publisher on the PyPI project: owner `Northbridge-Capital`, repository
-  `REPLACE_ME`, workflow `release.yml`, environment `pypi`.
+  `graftkit`, workflow `release.yml`, environment `pypi`.
 - A GitHub environment named `pypi` on this repository (managed in the infrastructure repo's
   Terraform) with a required reviewer, limited to `main` and `v*` tags.
 

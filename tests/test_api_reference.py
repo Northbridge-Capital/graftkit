@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import package_name as package
+import graftkit as package
 
 API = (Path(__file__).parent.parent / "docs" / "api.rst").read_text()
 PUBLIC = sorted(set(package.__all__) - {"__version__"})

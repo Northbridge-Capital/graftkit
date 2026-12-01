@@ -9,11 +9,11 @@ from typing import get_args, get_origin
 
 from sphinx.util.typing import stringify_annotation
 
-project = "REPLACE_ME"
+project = "graftkit"
 author = "Northbridge Capital"
 copyright = "2026, Northbridge Capital"
-release = importlib.metadata.version("REPLACE_ME")
-summary = importlib.metadata.metadata("REPLACE_ME")["Summary"]
+release = importlib.metadata.version("graftkit")
+summary = importlib.metadata.metadata("graftkit")["Summary"]
 
 extensions = [
     "sphinx.ext.autodoc",
@@ -44,7 +44,7 @@ templates_path = ["_templates"]
 
 html_theme = "pydata_sphinx_theme"
 # The published address: canonical links, and the URL link previews point at.
-html_baseurl = "https://northbridge-capital.github.io/REPLACE_ME/"
+html_baseurl = "https://northbridge-capital.github.io/graftkit/"
 ogp_site_url = html_baseurl
 ogp_enable_meta_description = True
 html_title = f"{project} {release}"
@@ -52,12 +52,12 @@ html_theme_options = {
     "icon_links": [
         {
             "name": "GitHub",
-            "url": "https://github.com/Northbridge-Capital/REPLACE_ME",
+            "url": "https://github.com/Northbridge-Capital/graftkit",
             "icon": "fa-brands fa-github",
         },
         {
             "name": "PyPI",
-            "url": "https://pypi.org/project/REPLACE_ME/",
+            "url": "https://pypi.org/project/graftkit/",
             "icon": "fa-brands fa-python",
         },
     ],

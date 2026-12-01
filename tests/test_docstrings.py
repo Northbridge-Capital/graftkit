@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-import package_name as package
+import graftkit as package
 
 SOURCE = Path(package.__file__).parent
 PUBLIC = set(package.__all__) - {"__version__"}

@@ -89,7 +89,7 @@ jobs:
 
       - run: uv build
       - run: uvx twine check --strict dist/*
-      - run: uv run --isolated --no-project --with dist/*.whl python -c "import package_name"
+      - run: uv run --isolated --no-project --with dist/*.whl python -c "import graftkit"
 
   # The API reference is generated from the docstrings; a broken reference fails the build.
   docs:

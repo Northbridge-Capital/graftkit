@@ -6,7 +6,7 @@ it deliberately does not do. Replace this comment with that paragraph. -->
 ## Reporting a vulnerability
 
 Please report vulnerabilities **privately** through GitHub: open the repository's
-[Security tab](https://github.com/Northbridge-Capital/REPLACE_ME/security) and choose
+[Security tab](https://github.com/Northbridge-Capital/graftkit/security) and choose
 "Report a vulnerability". Do not open a public issue. Include the affected version and steps to
 reproduce, and never include real credentials or data.
 

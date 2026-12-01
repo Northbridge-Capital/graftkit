@@ -1,5 +1,5 @@
-import package_name
+import graftkit
 
 
 def test_has_version() -> None:
-    assert package_name.__version__
+    assert graftkit.__version__

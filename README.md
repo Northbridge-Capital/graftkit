@@ -17,7 +17,7 @@ dependency: everything here is yours to change once you've created a repo from t
    scripts/init.sh <repo-name> "<one-line description>"
    ```
 
-   This renames `src/package_name` to your import name, fills in the package name/description/
+   This renames `src/graftkit` to your import name, fills in the package name/description/
    URLs across `pyproject.toml`, `CONTRIBUTING.md`, `SECURITY.md` and `docs/`, and deletes
    nothing for you — review the diff.
 3. Delete `scripts/init.sh`, fill in the `<!-- -->` placeholder in `SECURITY.md`, write a real
