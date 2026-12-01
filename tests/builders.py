@@ -1,11 +1,14 @@
-"""An in-memory GitHub, and builders for content releases and vendor releases."""
+"""Builders shared by the tests: roots, releases, extensions and fakes."""
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from pathlib import Path
 
-from graftkit import __version__
+from cli_interview_kit import Command
+
+from graftkit import Extension, Repo, __version__
 from graftkit._core.skills.content import content_hash
 from graftkit.testing import FakeGitHub
 
@@ -13,6 +16,57 @@ VENDOR_REPO = "acme/agent-skills"
 CONTENT_REPOSITORY = "example/agent-skills"
 CORE = f'[cli]\ncore = "{__version__}"\n'
 """A root pinning the running core, so nothing delegates."""
+
+GENERATED_SKILL_FILE = Path(".agents/skills/graftkit/SKILL.md")
+
+
+def skills_root(*harnesses: str) -> str:
+    """Return a root config pinning the running core and serving these harnesses."""
+    listed = ", ".join(f'"{harness}"' for harness in harnesses)
+    return CORE + f"\n[skills]\nharnesses = [{listed}]\n"
+
+
+def command_extension(*names: str, annotations: dict[str, str] | None = None) -> Extension:
+    """Return an extension named ``acme`` with one no-op command per name."""
+
+    def commands(repo: Repo) -> tuple[Command, ...]:
+        return tuple(
+            Command(
+                name=name,
+                help="Deploy the bundle.",
+                annotations=annotations or {},
+                run=lambda invocation: None,
+            )
+            for name in names
+        )
+
+    return Extension(name="acme", commands=commands)
+
+
+class FakePublisher:
+    """Applies proposed changes to local folders and records the pull requests."""
+
+    def __init__(self, content: Path | None = None) -> None:
+        self.content = content
+        self.opened: list[tuple[str, str, str]] = []
+        self.bodies: list[str] = []
+
+    def propose(
+        self, repository: str, branch: str, title: str, body: str, change: Callable[[Path], None]
+    ) -> str:
+        assert self.content is not None
+        change(self.content)
+        self.opened.append((repository, branch, title))
+        self.bodies.append(body)
+        return f"https://github.com/{repository}/pull/{len(self.opened)}"
+
+    def propose_here(
+        self, root: Path, branch: str, title: str, body: str, apply: Callable[[], None]
+    ) -> str:
+        apply()
+        self.opened.append((str(root), branch, title))
+        self.bodies.append(body)
+        return "https://github.com/acme/repo/pull/9"
 
 
 def skill_md(name: str, body: str = "Body.") -> bytes:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -12,8 +11,6 @@ from cli_interview_kit import CliError
 
 from graftkit._core.skills import publish
 from graftkit._core.skills.publish import GhPublisher
-
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
 
 
 def _git(*args: str, cwd: Path) -> str:

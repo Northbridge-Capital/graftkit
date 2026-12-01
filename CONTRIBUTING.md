@@ -21,11 +21,14 @@ against the **lowest** dependency versions that `pyproject.toml` allows, and a b
 
 ### Testing
 
+- **Tests mirror the source:** the tests of `src/graftkit/_core/skills/resolve.py` are in
+  `tests/_core/skills/test_resolve.py`. Checks of the whole repository (docstrings, the API
+  reference, the agent snapshots) are at the top of `tests/`.
 - **GitHub is faked.** `graftkit.testing.FakeGitHub` holds releases in memory; pass it as
-  `run(..., github=...)`. `tests/fake_sources.py` builds content and vendor releases, and
-  `OfflineFetcher` fails a test that should not go online. The real `gh` and `git` calls are
-  tested in `tests/test_fetch.py` and `tests/test_publish.py` against a fake `gh` and a local
-  repository.
+  `run(..., github=...)`. `tests/builders.py` holds the shared builders (roots, content and
+  vendor releases, extensions, `FakePublisher`), and `OfflineFetcher` fails a test that should
+  not go online. The real `gh` and `git` calls are tested in `tests/_core/skills/test_fetch.py`
+  and `tests/_core/skills/test_publish.py` against a fake `gh` and a local repository.
 - **Run commands the way the CLI does:** `graftkit.testing.run` (or the launcher's `run_here`),
   never a hand-built app, so a test exercises the same path a user does.
 - **Every test runs isolated:** the `graftkit_root` fixture keeps the developer's root, user
@@ -58,7 +61,7 @@ against the **lowest** dependency versions that `pyproject.toml` allows, and a b
 - **Never print or log credentials.**
 - **Follow the core's own layout and standard.** Declarations in `commands/`, logic in
   `workflows/`; every core command passes the same conformance checks as an extension
-  (`tests/test_framework.py`).
+  (`tests/_core/test_conformance.py`).
 - **Pass dependencies in.** Commands get everything through `Context` (root, settings, GitHub,
   publisher); tests pass fakes rather than patching module globals.
 - **The public API is a promise.** It is what `docs/api.rst` lists; changing it is a changelog

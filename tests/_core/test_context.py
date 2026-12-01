@@ -1,3 +1,5 @@
+"""Loading the root, its settings and its extension."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -10,7 +12,7 @@ from graftkit._core.context import Context
 from graftkit._core.extension import extension_commands, load_extension
 from graftkit._core.root import Repo
 
-from fake_sources import CORE
+from builders import CORE
 
 
 def test_outside_any_root() -> None:

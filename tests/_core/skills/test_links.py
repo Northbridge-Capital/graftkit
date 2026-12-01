@@ -1,13 +1,13 @@
+"""Linking skills into each harness's folder."""
+
 from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import get_args
 
 import pytest
 from cli_interview_kit import CliError
 
-from graftkit._core.skills.harness import HARNESSES, HarnessName
 from graftkit._core.skills.links import apply_links, link_target, plan_links, skill_names
 
 
@@ -102,19 +102,3 @@ def test_symlink_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(Path, "symlink_to", refuse)
     with pytest.raises(CliError, match="Developer Mode"):
         apply_links(tmp_path, plan_links(tmp_path, ("claude",), ["a"]))
-
-
-def test_content_helpers(tmp_path: Path) -> None:
-    from graftkit._core.skills.content import read_folder, remove_folder, write_folder
-
-    write_folder(tmp_path / "s", {"a/b.md": b"1", "c": b"2"})
-    assert read_folder(tmp_path / "s") == {"a/b.md": b"1", "c": b"2"}
-    _ = (tmp_path / "file").write_text("x")
-    remove_folder(tmp_path / "file")
-    remove_folder(tmp_path / "missing")
-    remove_folder(tmp_path / "s")
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_the_harness_table_lists_exactly_the_harness_names() -> None:
-    assert set(HARNESSES) == set(get_args(HarnessName))

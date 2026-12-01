@@ -80,7 +80,7 @@ target-version = "py311"
 select = ["E", "F", "W", "I", "B", "UP", "DTZ", "S", "SIM", "PT", "RUF", "C4", "PIE", "D"]
 
 [tool.ruff.lint.isort]
-known-local-folder = ["fake_sources"]
+known-local-folder = ["builders"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
@@ -93,7 +93,10 @@ line-ending = "lf"
 
 [tool.pytest.ini_options]
 # The graftkit plugin is loaded from tests/conftest.py instead, after coverage starts.
-addopts = "-q -p no:graftkit"
+# importlib: test modules in different folders may share a name (test_init.py).
+addopts = "-q -p no:graftkit --import-mode=importlib"
+# The shared builders (builders.py) are imported by name.
+pythonpath = ["tests"]
 filterwarnings = ["error"]
 testpaths = ["tests"]
 

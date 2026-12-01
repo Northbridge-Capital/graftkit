@@ -11,7 +11,7 @@ import pytest
 
 from graftkit._core.extension import ENTRY_POINT_GROUP
 
-from fake_sources import CONTENT_REPOSITORY
+from builders import CONTENT_REPOSITORY
 
 pytest_plugins = ["graftkit.testing.plugin"]
 
