@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
 ### Added
 
 - The README says why graftkit exists: one reviewed core and standard for routine operations,
