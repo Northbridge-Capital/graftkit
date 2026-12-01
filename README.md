@@ -26,6 +26,17 @@ Copilot, Cursor, opencode, pi, or your own harness).
   into a generated `graftkit` skill, so agents know the repository's commands without being
   told.
 
+## Why
+
+AI made building fast; review and consistency are the new bottleneck. When an agent can add a
+feature in minutes, the hard part is keeping every repository doing the routine things (CI
+checks, deploys, skills) the same, reviewed way. graftkit gives every repository one versioned
+core and one standard, and each repository grafts on only what is its own.
+
+It is built for agents from the start. They learn a repository's commands from a generated
+skill, run the ones marked safe, and hand the rest to a person. Agent skills are distributed
+like code: reviewed once centrally, then pinned and hash-checked everywhere.
+
 > **Status:** alpha (`0.x`). The public API is listed in the
 > [API reference](https://northbridge-capital.github.io/graftkit/api.html); a breaking change
 > bumps the minor version.
