@@ -7,6 +7,23 @@ version).
 
 ## [Unreleased]
 
+### Added
+
+- The README says why graftkit exists: one reviewed core and standard for routine operations,
+  built for agents, with skills distributed like code.
+
+### Changed
+
+- **Breaking:** requires cli-interview-kit 0.3, whose `Interview.document` takes `annotations`
+  and whose `Interaction` requires `declared`; graftkit re-exports both. Each command's interview
+  in `describe --json` now carries its annotations, including its agent policy.
+
+### Fixed
+
+- The API reference lists the fields of `Repo`, `Extension` and `Result` again, rendered from
+  their `Field` descriptions.
+- The PyPI badges in the README render (shields.io had cached a "not found" from before 0.1.0).
+
 ## [0.1.0] - 2026-12-01
 
 First release.

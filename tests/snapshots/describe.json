@@ -63,7 +63,8 @@
           "A default may reference earlier answers ({name}) and, for per_item, {item}.",
           "choices_from/items_from/suggestions_from name a dynamic source; choices_now, items_now and suggestions_now list its current values when it is local, otherwise the CLI checks the answer when it runs.",
           "prompted false: a setting the terminal interview never asks.",
-          "consents: confirmations the run may need, given by --yes."
+          "consents: confirmations the run may need, given by --yes.",
+          "annotations: strings the app attaches to the command; the app defines what they mean."
         ],
         "questions": [
           {
@@ -118,7 +119,10 @@
         "custom_kinds": {},
         "groups": {},
         "consents": [],
-        "options": []
+        "options": [],
+        "annotations": {
+          "graftkit.agent": "run"
+        }
       }
     },
     {
@@ -166,7 +170,8 @@
           "A default may reference earlier answers ({name}) and, for per_item, {item}.",
           "choices_from/items_from/suggestions_from name a dynamic source; choices_now, items_now and suggestions_now list its current values when it is local, otherwise the CLI checks the answer when it runs.",
           "prompted false: a setting the terminal interview never asks.",
-          "consents: confirmations the run may need, given by --yes."
+          "consents: confirmations the run may need, given by --yes.",
+          "annotations: strings the app attaches to the command; the app defines what they mean."
         ],
         "questions": [
           {
@@ -252,7 +257,10 @@
         "custom_kinds": {},
         "groups": {},
         "consents": [],
-        "options": []
+        "options": [],
+        "annotations": {
+          "graftkit.agent": "run"
+        }
       }
     },
     {
@@ -445,7 +453,8 @@
           "A default may reference earlier answers ({name}) and, for per_item, {item}.",
           "choices_from/items_from/suggestions_from name a dynamic source; choices_now, items_now and suggestions_now list its current values when it is local, otherwise the CLI checks the answer when it runs.",
           "prompted false: a setting the terminal interview never asks.",
-          "consents: confirmations the run may need, given by --yes."
+          "consents: confirmations the run may need, given by --yes.",
+          "annotations: strings the app attaches to the command; the app defines what they mean."
         ],
         "questions": [
           {
@@ -500,7 +509,10 @@
         "custom_kinds": {},
         "groups": {},
         "consents": [],
-        "options": []
+        "options": [],
+        "annotations": {
+          "graftkit.agent": "run"
+        }
       }
     }
   ]
