@@ -260,5 +260,13 @@ class FakeGitHub:
         Returns
         -------
         The files by path from the repository root.
+
+        Raises
+        ------
+        CliError
+            If the commit was never published, as ``gh`` reports an unknown commit.
         """
+        if commit not in self.commits:
+            raise CliError(f"`gh api repos/{repository}/tarball/{commit}` failed: HTTP 404.")
+
         return select_files(self.commits[commit], folders)

@@ -6,13 +6,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+import yaml
 
 from graftkit import __version__
 from graftkit.testing import FakeGitHub, run
 
-from fake_sources import VENDOR_REPO, skill_hash, skill_md, standard
-
-CORE = '[cli]\ncore = "0.1.0"\n'
+from fake_sources import CORE, VENDOR_REPO, manifest, skill_hash, skill_md, standard
 
 
 class FakePublisher:
@@ -44,7 +43,7 @@ class FakePublisher:
 def _content_repo(folder: Path, bundles: str, vendors: str) -> Path:
     folder.mkdir(parents=True)
     _ = (folder / "graftkit.toml").write_text(CORE)
-    _ = (folder / "graftkit-content.toml").write_text('schema = 1\nrequires_core = ">=0.1"\n')
+    _ = (folder / "graftkit-content.toml").write_bytes(manifest())
     _ = (folder / "bundles.toml").write_text(bundles)
     _ = (folder / "vendors.toml").write_text(vendors)
     (folder / "skills" / "git-commit").mkdir(parents=True)
@@ -65,7 +64,8 @@ def test_init_writes_a_root_and_ci_check(tmp_path: Path, monkeypatch: pytest.Mon
     assert config["settings"]["content_repository"] == "a/skills"
     assert config["cli"]["core"] == __version__
     workflow = (tmp_path / ".github/workflows/graftkit.yml").read_text()
-    assert f'uvx --from "graftkit=={__version__}" graftkit skills sync --check' in workflow
+    steps = yaml.safe_load(workflow)["jobs"]["skills"]["steps"]
+    assert steps[-1]["run"] == f'uvx --from "graftkit=={__version__}" graftkit skills sync --check'
     assert "secrets" not in workflow
     assert run(tmp_path, "init", "--yes").code == 1
 
@@ -104,24 +104,24 @@ def test_review_pins_bundled_vendor_skills(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("bundles", "vendors", "message"),
+    ("bundles", "message"),
     [
-        ('[bundles.x]\nskills = ["acme/nope"]\n', VENDORS, "has no skill nope"),
-        ('[bundles.x]\nskills = ["other/a"]\n', VENDORS, "`other` is not allow-listed"),
-        ('[bundles.x]\nskills = ["missing"]\n', VENDORS, "no shared skill `missing`"),
-        ("[bundles.x]\nskills = 3\n", VENDORS, "is not a valid content release"),
-        ("[bundles\n", VENDORS, "not valid TOML"),
+        ('[bundles.x]\nskills = ["acme/nope"]\n', "has no skill nope"),
+        ('[bundles.x]\nskills = ["other/a"]\n', "`other` is not allow-listed"),
+        ('[bundles.x]\nskills = ["missing"]\n', "no shared skill `missing`"),
+        ("[bundles.x]\nskills = 3\n", "is not a valid content release"),
+        ("[bundles\n", "not valid TOML"),
     ],
 )
-def test_review_errors(tmp_path: Path, bundles: str, vendors: str, message: str) -> None:
-    content = _content_repo(tmp_path / "content", bundles, vendors)
+def test_review_errors(tmp_path: Path, bundles: str, message: str) -> None:
+    content = _content_repo(tmp_path / "content", bundles, VENDORS)
     result = run(content, "skills", "review", github=standard())
     assert result.code == 1
     assert message in result.err
 
 
-def test_review_needs_a_content_repository(make_root: Callable[[str], Path]) -> None:
-    assert "run this in the content repository" in run(make_root(CORE), "skills", "review").err
+def test_review_needs_a_content_repository(graftkit_root: Callable[[str], Path]) -> None:
+    assert "run this in the content repository" in run(graftkit_root(CORE), "skills", "review").err
     assert "Run this in the content repository" in run(None, "skills", "review").err
 
 
@@ -136,11 +136,11 @@ def test_review_reports_shared_skill_errors(tmp_path: Path) -> None:
 SKILLS_ROOT = CORE + '\n[skills]\nharnesses = ["claude"]\n'
 
 
-def test_promote_a_local_skill(tmp_path: Path, make_root: Callable[[str], Path]) -> None:
+def test_promote_a_local_skill(tmp_path: Path, graftkit_root: Callable[[str], Path]) -> None:
     github = standard()
     content = _content_repo(tmp_path / "content", BUNDLES, VENDORS)
     assert run(content, "skills", "review", github=github).code == 0
-    root = make_root(SKILLS_ROOT)
+    root = graftkit_root(SKILLS_ROOT)
     assert (
         run(root, "skills", "new", "--name", "add-scraper", "--description", "D.", "--yes").code
         == 0
@@ -169,13 +169,13 @@ def test_promote_a_local_skill(tmp_path: Path, make_root: Callable[[str], Path])
     assert "already has a shared skill" in again.err
 
 
-def test_promote_a_vendor_skill(tmp_path: Path, make_root: Callable[[str], Path]) -> None:
+def test_promote_a_vendor_skill(tmp_path: Path, graftkit_root: Callable[[str], Path]) -> None:
     github = standard()
     vendors = f'[vendors.acme]\nrepository = "{VENDOR_REPO}"\n'
     content = _content_repo(
         tmp_path / "content", '[bundles.common]\nskills = ["git-commit"]\n', vendors
     )
-    root = make_root(SKILLS_ROOT)
+    root = graftkit_root(SKILLS_ROOT)
     publisher = FakePublisher(content)
     result = run(
         root,
@@ -205,10 +205,10 @@ def test_promote_a_vendor_skill(tmp_path: Path, make_root: Callable[[str], Path]
 
 
 def test_promote_refuses_managed_skills_and_outside_roots(
-    make_root: Callable[[str], Path],
+    graftkit_root: Callable[[str], Path],
 ) -> None:
     github = standard()
-    root = make_root(
+    root = graftkit_root(
         SKILLS_ROOT + '\n[skills.sources.shared]\nversion = "v1.0.0"\nbundles = ["common"]\n'
     )
     assert run(root, "skills", "sync", github=github).code == 0
@@ -219,10 +219,10 @@ def test_promote_refuses_managed_skills_and_outside_roots(
 
 
 def test_a_promoted_local_copy_gives_way_to_the_shared_release(
-    make_root: Callable[[str], Path],
+    graftkit_root: Callable[[str], Path],
 ) -> None:
     github = standard()
-    root = make_root(SKILLS_ROOT)
+    root = graftkit_root(SKILLS_ROOT)
     (root / ".agents/skills/git-commit").mkdir(parents=True)
     _ = (root / ".agents/skills/git-commit/SKILL.md").write_bytes(skill_md("git-commit"))
     result = run(root, "skills", "add", "shared", "git-commit", github=github)
@@ -231,9 +231,9 @@ def test_a_promoted_local_copy_gives_way_to_the_shared_release(
     assert "git-commit" in lock["sources"]["shared"]["skills"]
 
 
-def test_update_as_a_pull_request(make_root: Callable[[str], Path]) -> None:
+def test_update_as_a_pull_request(graftkit_root: Callable[[str], Path]) -> None:
     github = standard()
-    root = make_root(
+    root = graftkit_root(
         SKILLS_ROOT
         + '\n[skills.sources.shared]\nversion = "v1.0.0"\n'
         + '[skills.sources.acme]\nversion = "v1"\nskills = ["beta"]\n'

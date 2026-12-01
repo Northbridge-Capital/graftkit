@@ -10,6 +10,8 @@ from graftkit.context import Context
 from graftkit.extension import extension_commands, load_extension
 from graftkit.root import Repo
 
+from fake_sources import CORE
+
 
 def test_outside_any_root() -> None:
     context = Context.load(None)
@@ -18,22 +20,22 @@ def test_outside_any_root() -> None:
     assert context.problems == ()
 
 
-def test_invalid_config_is_a_problem_not_a_crash(make_root: Callable[[str], Path]) -> None:
-    root = make_root("[cli]\n")
+def test_invalid_config_is_a_problem_not_a_crash(graftkit_root: Callable[[str], Path]) -> None:
+    root = graftkit_root("[cli]\n")
     context = Context.load(root)
     assert context.repo is None
     assert "exactly one of" in context.problems[0]
 
 
-def test_core_root(make_root: Callable[[str], Path]) -> None:
-    context = Context.load(make_root('[cli]\ncore = "0.1.0"\n'))
+def test_core_root(graftkit_root: Callable[[str], Path]) -> None:
+    context = Context.load(graftkit_root(CORE))
     assert context.repo is not None
     assert context.extension is None
     assert context.commands == ()
 
 
-def test_extension_root(make_root: Callable[[str], Path], extension_module: str) -> None:
-    context = Context.load(make_root('[cli]\nextension = "fake"\n'))
+def test_extension_root(graftkit_root: Callable[[str], Path], extension_module: str) -> None:
+    context = Context.load(graftkit_root('[cli]\nextension = "fake"\n'))
     assert context.extension is not None
     assert context.extension.name == "fake"
     assert [command.name for command in context.commands] == ["hello", "group"]
@@ -51,9 +53,9 @@ def test_extension_root(make_root: Callable[[str], Path], extension_module: str)
     ],
 )
 def test_broken_extension(
-    make_root: Callable[[str], Path], extension_module: str, attribute: str, message: str
+    graftkit_root: Callable[[str], Path], extension_module: str, attribute: str, message: str
 ) -> None:
-    context = Context.load(make_root(f'[cli]\nextension = "{attribute}"\n'))
+    context = Context.load(graftkit_root(f'[cli]\nextension = "{attribute}"\n'))
     assert context.repo is not None
     assert context.extension is None
     assert message in context.problems[0]
@@ -61,13 +63,13 @@ def test_broken_extension(
 
 def test_no_extensions_installed() -> None:
     with pytest.raises(CliError, match=r"installed: none\)"):
-        _ = load_extension("nb-nothing-registered-under-this-name")
+        _ = load_extension("nothing-registered-under-this-name")
 
 
 def test_extension_commands_receive_the_repo(
-    make_root: Callable[[str], Path], extension_module: str
+    graftkit_root: Callable[[str], Path], extension_module: str
 ) -> None:
-    root = make_root('[cli]\nextension = "fake"\n')
+    root = graftkit_root('[cli]\nextension = "fake"\n')
     extension = load_extension("fake")
     commands = extension_commands(extension, Repo.load(root))
     assert commands[0].name == "hello"

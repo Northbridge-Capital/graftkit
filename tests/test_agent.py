@@ -13,12 +13,14 @@ from graftkit.conformance import check_commands
 from graftkit.skills.spec import check_skill
 from graftkit.testing import run
 
+from fake_sources import CORE
+
 
 def _noop(invocation: object) -> None:
     pass
 
 
-ROOT = '[cli]\ncore = "0.1.0"\n\n[skills]\nharnesses = ["claude"]\n'
+ROOT = CORE + '\n[skills]\nharnesses = ["claude"]\n'
 SKILL = Path(".agents/skills/graftkit/SKILL.md")
 
 
@@ -59,16 +61,16 @@ def test_conformance_rejects_bad_annotations(annotations: dict[str, str], proble
     assert annotation_problems(theirs) == []
 
 
-def test_describe_reports_each_policy(make_root: Callable[[str], Path]) -> None:
-    result = run(make_root(ROOT), "describe", "--json", extension=_extension("deploy"))
+def test_describe_reports_each_policy(graftkit_root: Callable[[str], Path]) -> None:
+    result = run(graftkit_root(ROOT), "describe", "--json", extension=_extension("deploy"))
     policies = {entry["command"]: entry["agent"] for entry in json.loads(result.out)["commands"]}
     assert policies["graftkit deploy"] == "hand-off"
     hand_off = {command for command, agent in policies.items() if agent == "hand-off"}
     assert hand_off == {"graftkit deploy", "graftkit skills update", "graftkit skills promote"}
 
 
-def test_sync_generates_a_skill_of_the_root_commands(make_root: Callable[[str], Path]) -> None:
-    root = make_root(ROOT)
+def test_sync_generates_a_skill_of_the_root_commands(graftkit_root: Callable[[str], Path]) -> None:
+    root = graftkit_root(ROOT)
     extension = _extension("deploy")
     assert run(root, "skills", "sync", extension=extension).code == 0
     text = (root / SKILL).read_text()
@@ -84,9 +86,9 @@ def test_sync_generates_a_skill_of_the_root_commands(make_root: Callable[[str], 
 
 
 def test_check_notices_changed_commands_and_sync_rebuilds_offline(
-    make_root: Callable[[str], Path],
+    graftkit_root: Callable[[str], Path],
 ) -> None:
-    root = make_root(ROOT)
+    root = graftkit_root(ROOT)
     assert run(root, "skills", "sync", extension=_extension("deploy")).code == 0
     grown = _extension("deploy", "build")
     check = run(root, "skills", "sync", "--check", extension=grown)
@@ -100,9 +102,9 @@ def test_check_notices_changed_commands_and_sync_rebuilds_offline(
 
 
 def test_a_local_skill_with_the_generated_name_is_refused(
-    make_root: Callable[[str], Path],
+    graftkit_root: Callable[[str], Path],
 ) -> None:
-    root = make_root(ROOT)
+    root = graftkit_root(ROOT)
     (root / SKILL.parent).mkdir(parents=True)
     _ = (root / SKILL).write_text("---\nname: graftkit\ndescription: Mine.\n---\n")
     result = run(root, "skills", "sync")
@@ -110,8 +112,8 @@ def test_a_local_skill_with_the_generated_name_is_refused(
     assert "A local skill is named `graftkit`" in result.err
 
 
-def test_the_generated_skill_is_not_promoted(make_root: Callable[[str], Path]) -> None:
-    root = make_root(ROOT + '\n[settings]\ncontent_repository = "acme/skills"\n')
+def test_the_generated_skill_is_not_promoted(graftkit_root: Callable[[str], Path]) -> None:
+    root = graftkit_root(ROOT + '\n[settings]\ncontent_repository = "acme/skills"\n')
     assert run(root, "skills", "sync").code == 0
     result = run(root, "skills", "promote", "graftkit")
     assert result.code == 1

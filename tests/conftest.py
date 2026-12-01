@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import itertools
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from graftkit import testing
 from graftkit.extension import ENTRY_POINT_GROUP
-from graftkit.testing import isolate
+
+from fake_sources import CONTENT_REPOSITORY
 
 pytest_plugins = ["graftkit.testing.plugin"]
 
@@ -22,13 +22,10 @@ from cli_interview_kit import Command, Interview, Question
 from graftkit import Extension
 
 
-def _hello(invocation):
-    invocation.console.print(f"hello {invocation.answers['name']} from {ROOT}")
-
-
 def commands(repo):
-    global ROOT
-    ROOT = repo.root.name
+    def hello(invocation):
+        invocation.console.print(f"hello {invocation.answers['name']} from {repo.root.name}")
+
     return (
         Command(
             name="hello",
@@ -45,7 +42,7 @@ def commands(repo):
                     ),
                 )
             ),
-            run=_hello,
+            run=hello,
         ),
         Command(name="group", help="A group.", subcommands=(
             Command(name="leaf", help="A leaf.", run=lambda invocation: None),
@@ -63,26 +60,14 @@ CLASHING = Extension(
 """
 
 
-CONTENT_REPOSITORY = "example/agent-skills"
-
-
+# Requesting graftkit_root first runs its isolation (the developer's environment out), so the test
+# settings below are set on top of it, not wiped by it.
 @pytest.fixture(autouse=True)
-def _clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def _clean_env(graftkit_root: object, monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the developer's own environment and config out; use neutral test settings."""
-    isolate(monkeypatch, tmp_path)
     # The launcher honours uv's own variable for where a root's environment lives.
     monkeypatch.delenv("UV_PROJECT_ENVIRONMENT", raising=False)
     monkeypatch.setenv("GRAFTKIT_CONTENT_REPOSITORY", CONTENT_REPOSITORY)
-
-
-@pytest.fixture
-def make_root(tmp_path: Path) -> Callable[[str], Path]:
-    """Return a factory of roots holding the given graftkit.toml content."""
-
-    def make(content: str) -> Path:
-        return testing.make_root(tmp_path / f"repo{next(_COUNTER)}", content)
-
-    return make
 
 
 @pytest.fixture
@@ -105,7 +90,7 @@ def extension_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterato
         "missing": "NO_SUCH_ATTRIBUTE",
     }
     lines = [f"{point} = {name}:{attribute}" for point, attribute in points.items()]
-    lines.append("broken = nb_no_such_module_anywhere:X")
+    lines.append("broken = no_such_module_anywhere:X")
     _ = (dist_info / "entry_points.txt").write_text(
         f"[{ENTRY_POINT_GROUP}]\n" + "\n".join(lines) + "\n"
     )

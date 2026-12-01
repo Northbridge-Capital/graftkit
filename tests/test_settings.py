@@ -10,6 +10,8 @@ from graftkit.root import Repo
 from graftkit.settings import CONFIG_ENV, Settings, load_settings, user_config_path
 from graftkit.testing import run
 
+from fake_sources import CORE
+
 
 @pytest.fixture
 def bare(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
@@ -21,12 +23,12 @@ def bare(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
 
 def test_layers_override_in_order(
-    bare: Path, monkeypatch: pytest.MonkeyPatch, make_root: Callable[[str], Path]
+    bare: Path, monkeypatch: pytest.MonkeyPatch, graftkit_root: Callable[[str], Path]
 ) -> None:
     assert load_settings() == Settings()
     _ = bare.write_text('content_repository = "user/skills"\n')
     assert load_settings().content_repository == "user/skills"
-    root = make_root('[cli]\ncore = "0.1.0"\n[settings]\ncontent_repository = "repo/skills"\n')
+    root = graftkit_root(CORE + '[settings]\ncontent_repository = "repo/skills"\n')
     assert Repo.load(root).settings.content_repository == "repo/skills"
     monkeypatch.setenv("GRAFTKIT_CONTENT_REPOSITORY", "env/skills")
     assert Repo.load(root).settings.content_repository == "env/skills"
@@ -60,8 +62,8 @@ def test_invalid_layers(
         _ = load_settings()
 
 
-def test_invalid_root_settings(make_root: Callable[[str], Path]) -> None:
-    root = make_root('[cli]\ncore = "0.1.0"\n[settings]\nunknown = 1\n')
+def test_invalid_root_settings(graftkit_root: Callable[[str], Path]) -> None:
+    root = graftkit_root(CORE + "[settings]\nunknown = 1\n")
     with pytest.raises(CliError, match=r"settings\.unknown"):
         _ = Repo.load(root)
 
@@ -75,9 +77,9 @@ def test_user_config_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
 
 
 @pytest.mark.usefixtures("bare")
-def test_commands_explain_a_missing_setting(make_root: Callable[[str], Path]) -> None:
-    sources = '[cli]\ncore = "0.1.0"\n[skills]\n[skills.sources.shared]\nversion = "v1"\n'
-    result = run(make_root(sources), "skills", "sync")
+def test_commands_explain_a_missing_setting(graftkit_root: Callable[[str], Path]) -> None:
+    sources = CORE + '[skills]\n[skills.sources.shared]\nversion = "v1"\n'
+    result = run(graftkit_root(sources), "skills", "sync")
     assert result.code == 1
     assert "`content_repository` is not set" in result.err
 

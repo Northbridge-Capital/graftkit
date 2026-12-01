@@ -5,11 +5,14 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping
 
+from graftkit import __version__
 from graftkit.skills.content import content_hash
 from graftkit.testing import FakeGitHub
 
 VENDOR_REPO = "acme/agent-skills"
 CONTENT_REPOSITORY = "example/agent-skills"
+CORE = f'[cli]\ncore = "{__version__}"\n'
+"""A root pinning the running core, so nothing delegates."""
 
 
 def skill_md(name: str, body: str = "Body.") -> bytes:
@@ -27,6 +30,11 @@ class OfflineFetcher(FakeGitHub):
 
     def files(self, repository: str, commit: str, folders: Iterable[str]) -> dict[str, bytes]:
         raise AssertionError("went online")
+
+
+def manifest(requires_core: str = ">=0.1", schema: int = 1) -> bytes:
+    """Return a content release's graftkit-content.toml."""
+    return f'schema = {schema}\nrequires_core = "{requires_core}"\n'.encode()
 
 
 def vendor_release(*names: str, extra: str = "") -> dict[str, bytes]:
@@ -74,9 +82,7 @@ def content_release(
             }
         }
     files: dict[str, bytes] = {
-        "graftkit-content.toml": (
-            f'schema = {schema}\nrequires_core = "{requires_core}"\n'.encode()
-        ),
+        "graftkit-content.toml": manifest(requires_core, schema),
         "bundles.toml": bundles.encode(),
         "vendors.toml": vendors.encode(),
         "vendors.lock": json.dumps({"lock_version": 1, "vendors": reviewed}).encode(),
