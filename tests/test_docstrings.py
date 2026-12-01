@@ -324,11 +324,14 @@ def _field_problems(tree: ast.Module) -> list[str]:
 
 
 def _long_comments(text: str) -> list[int]:
-    """Return the lines where a comment continues onto the next line."""
+    """Return the lines where a comment on its own line continues onto the next line."""
+    lines = text.splitlines()
     comments = [
         token.start[0]
         for token in tokenize.generate_tokens(io.StringIO(text).readline)
-        if token.type == tokenize.COMMENT and not TOOL_DIRECTIVE.match(token.string)
+        if token.type == tokenize.COMMENT
+        and not TOOL_DIRECTIVE.match(token.string)
+        and lines[token.start[0] - 1].lstrip().startswith("#")
     ]
     return [line for line, after in itertools.pairwise(comments) if after == line + 1]
 
