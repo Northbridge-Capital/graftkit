@@ -148,8 +148,8 @@ def promote(
 def _local_files(repo: Repo, name: str) -> dict[str, bytes]:
     """Return one of the root's own skills, refusing managed ones."""
     lock = load_lock(repo.root)
-    if lock is not None and name in lock.owned():
-        raise CliError(f"`{name}` comes from `{lock.owned()[name]}`, not from this repository.")
+    if lock is not None and name in lock.managed():
+        raise CliError(f"`{name}` comes from `{lock.managed()[name]}`, not from this repository.")
     files = read_folder(repo.root / CANONICAL_DIR / name)
     if not files:
         raise CliError(f"This root has no skill `{name}` in {CANONICAL_DIR}.")

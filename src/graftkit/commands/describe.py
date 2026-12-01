@@ -7,16 +7,16 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Callable
 
 from cli_interview_kit import Command, Invocation, Option
 from rich.table import Table
 
+from graftkit.agent import RUN
 from graftkit.context import Context
-from graftkit.workflows.describe import describe
+from graftkit.workflows.describe import Catalog, describe
 
 
-def command(context: Context, catalog: Callable[[], tuple[tuple[str, Command], ...]]) -> Command:
+def command(context: Context, catalog: Catalog) -> Command:
     """Return the ``describe`` command."""
 
     def run(invocation: Invocation) -> None:
@@ -31,6 +31,7 @@ def command(context: Context, catalog: Callable[[], tuple[tuple[str, Command], .
 
     return Command(
         name="describe",
+        annotations=RUN,
         help="List every command available in this root.",
         options=(
             Option(

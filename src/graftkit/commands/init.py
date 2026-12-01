@@ -10,6 +10,7 @@ from pathlib import Path
 
 from cli_interview_kit import CliError, Command, Interview, Invocation, Question
 
+from graftkit.agent import RUN
 from graftkit.context import Context
 from graftkit.identity import CLI_NAME
 from graftkit.patterns import REPOSITORY
@@ -22,6 +23,7 @@ def command(context: Context) -> Command:
     settings = context.settings
     return Command(
         name="init",
+        annotations=RUN,
         help="Make the current folder a root: graftkit.toml, settings and a CI check.",
         interview=Interview(
             questions=(

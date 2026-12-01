@@ -63,7 +63,7 @@ def test_sync_installs_locks_links_and_then_checks_offline(
 ) -> None:
     root = make_root(BASE + NB)
     assert _run(root, "skills", "sync") == 0
-    assert _installed(root) == ["alpha", "git-commit"]
+    assert _installed(root) == ["alpha", "git-commit", "graftkit"]
     assert (root / ".claude/skills/alpha").is_symlink()
     assert (root / ".agents/licenses/acme/LICENSE").read_bytes() == b"Apache-2.0"
     lock = json.loads((root / "graftkit.lock").read_text())
@@ -143,17 +143,17 @@ def test_add_remove_and_local_skills_survive(
     assert _run(root, "skills", "add", "shared", "--bundle", "common") == 0
     assert _sources(root) == {"shared": {"version": "v1.0.0", "bundles": ["common"]}}
     assert "# keep this comment" in (root / "graftkit.toml").read_text()
-    assert _installed(root) == ["alpha", "git-commit", "mine"]
+    assert _installed(root) == ["alpha", "git-commit", "graftkit", "mine"]
 
     assert _run(root, "skills", "add", "acme", "beta") == 0
     assert _sources(root)["acme"] == {"version": "v1", "skills": ["beta"]}
-    assert _installed(root) == ["alpha", "beta", "git-commit", "mine"]
+    assert _installed(root) == ["alpha", "beta", "git-commit", "graftkit", "mine"]
 
     assert _run(root, "skills", "remove", "acme", "alpha") == 0
     nb = _sources(root)["shared"]
     assert isinstance(nb, dict)
     assert nb["exclude"] == ["acme/alpha"]
-    assert _installed(root) == ["beta", "git-commit", "mine"]
+    assert _installed(root) == ["beta", "git-commit", "graftkit", "mine"]
 
     assert _run(root, "skills", "add", "acme", "alpha") == 0
     assert "exclude" not in _sources(root)["shared"]  # pyright: ignore[reportOperatorIssue]
@@ -170,8 +170,9 @@ def test_add_remove_and_local_skills_survive(
     assert _run(root, "skills", "remove", "acme") == 0
     assert _run(root, "skills", "remove", "shared", "git-commit", "--bundle", "common") == 0
     assert _run(root, "skills", "remove", "shared") == 0
-    assert _installed(root) == ["mine"]
-    assert not (root / "graftkit.lock").exists()
+    assert _installed(root) == ["graftkit", "mine"]
+    lock = json.loads((root / "graftkit.lock").read_text())
+    assert (lock["sources"], list(lock["generated"])) == ({}, ["graftkit"])
     assert not (root / ".agents/licenses").exists()
 
 

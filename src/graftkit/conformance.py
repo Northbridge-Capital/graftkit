@@ -5,6 +5,7 @@ Rules:
 * Names are lowercase words joined by single hyphens; top-level names avoid the core's.
 * Help texts (commands, options, questions) are one sentence: they start with a capital
   letter or a backtick, end with a period, and fit in 80 characters.
+* ``graftkit.*`` annotations are known ones with valid values (see ``graftkit.agent``).
 * In an extension built with ``Extension.from_package``, each module defines exactly one
   top-level command named after it (``deploy_bundle.py`` -> ``deploy-bundle``).
 
@@ -19,6 +20,7 @@ from collections.abc import Iterable, Iterator
 
 from cli_interview_kit import CliError, Command
 
+from graftkit.agent import annotation_problems
 from graftkit.extension import Extension, command_modules, reserved_clashes
 from graftkit.patterns import NAME
 from graftkit.root import Repo
@@ -66,6 +68,8 @@ def _check(command: Command, path: tuple[str, ...]) -> Iterator[str]:
     if not _NAME.fullmatch(command.name):
         yield f"`{where}`: name must be lowercase words joined by hyphens"
     yield from _help(f"`{where}`", command.help)
+    for problem in annotation_problems(command):
+        yield f"`{where}`: {problem}"
     for option in command.options:
         yield from _help(f"`{where}` option `{option.dest}`", option.help)
     for question in command.interview.questions:

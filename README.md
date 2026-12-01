@@ -14,8 +14,11 @@ Copilot, Cursor, opencode, pi, or your own harness).
   locked, hash-verified, and linked for every harness.
 - **Agent-ready commands.** Every command is a
   [cli-interview-kit](https://pypi.org/project/cli-interview-kit/) declaration, so it runs as an
-  interview, from flags, or from an agent: `--questions` prints the interview as JSON and
-  `graftkit describe --json` lists every command in the repository.
+  interview, from flags, or from an agent: `--questions` prints the interview as JSON,
+  `graftkit describe --json` lists every command in the repository, and each command says
+  whether an agent may run it itself or must hand it to the user. `skills sync` writes this
+  into a generated `graftkit` skill, so agents know the repository's commands without being
+  told.
 
 > **Status:** alpha (`0.x`). The public API is listed in the
 > [API reference](https://northbridge-capital.github.io/graftkit/api.html); a breaking change
@@ -53,7 +56,9 @@ harnesses = ["claude", "codex", "copilot", "pi"]
 ## Skills
 
 Every skill lives in `.agents/skills/<name>/`, which most harnesses read directly; Claude Code
-gets a relative link per skill in `.claude/skills/`. Commit both, with `graftkit.lock`.
+gets a relative link per skill in `.claude/skills/`. Commit both, with `graftkit.lock`. Next
+to your own and your sources' skills, `skills sync` keeps the generated `graftkit` skill: this
+repository's commands, for agents.
 
 ```bash
 graftkit skills new                       # scaffold a skill of this repository's own

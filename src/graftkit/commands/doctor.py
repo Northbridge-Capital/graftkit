@@ -11,6 +11,7 @@ from collections.abc import Callable
 from cli_interview_kit import CliError, Command, Invocation
 from rich.table import Table
 
+from graftkit.agent import RUN
 from graftkit.context import Context
 from graftkit.workflows.doctor import GithubCheck, run_checks
 
@@ -32,4 +33,9 @@ def command(
         if failed := [check.name for check in checks if not check.ok]:
             raise CliError(f"doctor found problems: {', '.join(failed)}.")
 
-    return Command(name="doctor", help="Check the tools this CLI needs and this root.", run=run)
+    return Command(
+        name="doctor",
+        help="Check the tools this CLI needs and this root.",
+        annotations=RUN,
+        run=run,
+    )

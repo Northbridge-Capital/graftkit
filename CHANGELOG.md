@@ -21,4 +21,8 @@ First release.
 - Agent skills for every harness from three origins: the content repository (shared skills and
   bundles), allow-listed vendors, and the repository's own; pinned in `graftkit.lock` and
   verified by commit and content hash.
+- Agent policy: a command declares `annotations={"graftkit.agent": "run"}` when an agent may
+  run it itself; anything else is `hand-off`. `describe --json` reports it, conformance
+  rejects unknown values, and `skills sync` generates a `graftkit` skill listing the root's
+  commands with their policies (recorded under `generated` in `graftkit.lock`).
 - `graftkit.testing` and a pytest plugin (`graftkit_root`, `graftkit_run`, `fake_github`).

@@ -34,7 +34,7 @@ def test_new_creates_a_valid_linked_skill(
     }
     assert (root / ".claude/skills/add-scraper").is_symlink()
     assert _run(root, "skills", "sync", "--check") == 0
-    assert "1 skill(s) in step" in capsys.readouterr().err
+    assert "2 skill(s) in step for every harness (1 local)" in capsys.readouterr().err
 
 
 def test_new_refuses_an_existing_or_invalid_name(

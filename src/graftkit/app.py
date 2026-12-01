@@ -18,7 +18,7 @@ def build_app(context: Context) -> App:
         doctor.command(context),
         extension.command(context),
         init.command(context),
-        skills.command(context),
+        skills.command(context, lambda: tuple(catalog)),
     )
     origin = context.extension.name if context.extension else "core"
     catalog.extend(("core", command) for command in core)

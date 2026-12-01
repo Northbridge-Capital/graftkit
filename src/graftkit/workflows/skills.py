@@ -9,6 +9,7 @@ its ``problems`` for the command to turn into the exit status after rendering ev
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Literal
 
 from cli_interview_kit import CliError
@@ -19,8 +20,10 @@ from graftkit import __version__
 from graftkit.config import SHARED, SkillsConfig
 from graftkit.identity import CLI_NAME, CONFIG_FILE
 from graftkit.root import Repo
+from graftkit.skills.content import content_hash, read_folder, write_folder
 from graftkit.skills.edit import child_table, edit_sources, names, set_names
 from graftkit.skills.fetch import Fetcher
+from graftkit.skills.generate import GENERATED_SKILL
 from graftkit.skills.harness import CANONICAL_DIR, HarnessName
 from graftkit.skills.install import (
     Drift,
@@ -121,16 +124,19 @@ class Vendors(_Report):
 class SkillsWorkflow:
     """The skills operations on one root."""
 
-    def __init__(self, repo: Repo, github: Fetcher) -> None:
+    def __init__(
+        self, repo: Repo, github: Fetcher, generated: Callable[[], dict[str, bytes]]
+    ) -> None:
         self.repo = repo
         self.skills = _skills_table(repo)
         self.github = github
+        self.generated = generated
 
     def status(self) -> Status:
         """Report every skill, its origin and state, offline."""
         root = self.repo.root
         lock = load_lock(root)
-        owned = lock.owned() if lock else {}
+        owned = lock.managed() if lock else {}
         states: dict[str, Literal["missing", "modified"]] = {
             d.name: d.state for d in drift(root, lock)
         }
@@ -138,7 +144,7 @@ class SkillsWorkflow:
         pending = {change.path.rsplit("/", 1)[1] for change in links.changes}
         rows: list[SkillRow] = []
         for name in sorted(set(skill_names(root)) | set(owned)):
-            source = lock.sources[owned[name]] if lock and name in owned else None
+            source = lock.sources.get(owned[name]) if lock and name in owned else None
             rows.append(
                 SkillRow(
                     name=name,
@@ -146,7 +152,7 @@ class SkillsWorkflow:
                     version=source.tag if source else None,
                     state=states.get(name, "ok"),
                     links_pending=name in pending,
-                    findings=() if source else tuple(check_skill(root / CANONICAL_DIR / name)),
+                    findings=_findings(root, name, owned),
                 )
             )
         overrides = tuple(
@@ -182,6 +188,9 @@ class SkillsWorkflow:
             changes = plan_install(root, lock, resolution, force=force)
             lock = self._install(lock, resolution, changes)
             drifted = []
+        lock, outdated = self._generate(lock, check=check)
+        if outdated:
+            problems.append(outdated)
         links = plan_links(root, self.skills.harnesses, skill_names(root))
         if not check:
             apply_links(root, links)
@@ -328,7 +337,7 @@ class SkillsWorkflow:
         return {name: tuple(check_skill(self.repo.root / CANONICAL_DIR / name)) for name in local}
 
     def new(self, name: str, description: str) -> LinkPlan:
-        """Create a local skill and link it for every harness."""
+        """Create a local skill, then link every skill (the generated one too) for every harness."""
         folder = self.repo.root / CANONICAL_DIR / name
         if folder.exists():
             raise CliError(f"{CANONICAL_DIR}/{name} already exists.")
@@ -339,6 +348,7 @@ class SkillsWorkflow:
             title=name.replace("-", " ").capitalize(),
         )
         _ = (folder / SKILL_FILE).write_text(text, encoding="utf-8")
+        _ = self._generate(load_lock(self.repo.root), check=False)
         links = plan_links(self.repo.root, self.skills.harnesses, skill_names(self.repo.root))
         apply_links(self.repo.root, links)
         return links
@@ -352,8 +362,33 @@ class SkillsWorkflow:
     ) -> Lock | None:
         """Write planned skill changes and the new lock; return the lock now in force."""
         apply_install(self.repo.root, lock, resolution, changes)
-        save_lock(self.repo.root, resolution.lock)
-        return resolution.lock if resolution.lock.sources else None
+        new = resolution.lock.model_copy(update={"generated": lock.generated if lock else {}})
+        save_lock(self.repo.root, new)
+        return new if new.sources or new.generated else None
+
+    # The generated skill depends only on the root's commands, so it is rebuilt offline whenever
+    # they change, without resolving any source. A hand edit is simply overwritten.
+    def _generate(self, lock: Lock | None, *, check: bool) -> tuple[Lock | None, str | None]:
+        """Write the generated skill and record it, or in check mode report it out of date."""
+        files = self.generated()
+        digest = content_hash(files)
+        folder = self.repo.root / CANONICAL_DIR / GENERATED_SKILL
+        on_disk = read_folder(folder)
+        recorded = lock.generated.get(GENERATED_SKILL) if lock else None
+        if on_disk and recorded is None and content_hash(on_disk) != digest:
+            raise CliError(
+                f"A local skill is named `{GENERATED_SKILL}`, the skill {CLI_NAME} generates; "
+                "rename it."
+            )
+        if recorded == digest and on_disk and content_hash(on_disk) == digest:
+            return lock, None
+        if check:
+            return lock, f"the generated `{GENERATED_SKILL}` skill is out of date"
+        write_folder(folder, files)
+        base = lock or Lock(inputs=fingerprint(self.skills), sources={})
+        new = base.model_copy(update={"generated": {GENERATED_SKILL: digest}})
+        save_lock(self.repo.root, new)
+        return new, None
 
     # Resolution and planning run before anything but graftkit.toml is written, so an unknown
     # bundle, a missing skill or a clash restores the file and changes nothing.
@@ -362,7 +397,7 @@ class SkillsWorkflow:
         path = self.repo.root / CONFIG_FILE
         original = path.read_text(encoding="utf-8")
         edit_sources(self.repo.root, change)
-        edited = SkillsWorkflow(Repo.load(self.repo.root), self.github)
+        edited = SkillsWorkflow(Repo.load(self.repo.root), self.github, self.generated)
         lock = load_lock(edited.repo.root)
         try:
             resolution = edited._resolve()
@@ -527,10 +562,15 @@ def _stale(skills: SkillsConfig, lock: Lock | None) -> bool:
     return lock.inputs != fingerprint(skills)
 
 
+def _findings(root: Path, name: str, managed: dict[str, str]) -> tuple[Finding, ...]:
+    """Validate a root's own skill; managed skills are not this root's to fix."""
+    return () if name in managed else tuple(check_skill(root / CANONICAL_DIR / name))
+
+
 def _local(repo: Repo, lock: Lock | None) -> list[str]:
     """Return the root's own skills: every skill folder no lock entry owns."""
-    owned = lock.owned() if lock else {}
-    return [name for name in skill_names(repo.root) if name not in owned]
+    managed = lock.managed() if lock else {}
+    return [name for name in skill_names(repo.root) if name not in managed]
 
 
 def _yaml_string(value: str) -> str:
