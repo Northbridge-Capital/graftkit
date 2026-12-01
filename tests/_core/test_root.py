@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from cli_interview_kit import CliError
 
+from graftkit import __version__
 from graftkit._core.root import ROOT_ENV, Repo, find_root, locate
 
 from builders import CORE
@@ -43,4 +44,4 @@ def test_repo_load(graftkit_root: Callable[[str], Path]) -> None:
     root = graftkit_root(CORE)
     repo = Repo.load(root)
     assert repo.root == root.resolve()
-    assert repo.config.cli.core == "0.1.0"
+    assert repo.config.cli.core == __version__
