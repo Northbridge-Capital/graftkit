@@ -134,8 +134,13 @@ Commands that write to GitHub check the person's permission first and fail with 
   repository, instead of failing at `git push`.
 - `skills update --pr` needs `WRITE` on the current repository.
 
-The check reads `viewerPermission` through the same `Fetcher`, and GitHub still enforces every
-write.
+The check reads `viewerPermission`, and GitHub still enforces every write.
+
+*Changed while building (pull request 5):* the check is in the publisher (`GhPublisher`), not
+the `Fetcher`. Both writes already go through it, so one check covers both. It knows the target
+in both cases, including the current checkout's repository, which only `gh` resolves
+(`gh repo view`). And it runs before any clone, branch or edit. `ADMIN`, `MAINTAIN` and `WRITE`
+may propose.
 
 ## Settings
 

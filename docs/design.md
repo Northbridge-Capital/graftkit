@@ -69,7 +69,8 @@ testing/       public test helpers and the pytest plugin
 - **Role is GitHub access.** The `org` commands work from the person's own `gh` login, so they
   see only what that login can read, and report the person's access to each repository.
   Permissions stay where they are managed (for Northbridge, Terraform); graftkit keeps no
-  permission model of its own.
+  permission model of its own. Before opening a pull request, the publisher asks GitHub for the
+  person's access and fails early below `WRITE`; GitHub still enforces every write.
 - **The map is built per person, on demand, from what repositories already hold:** GitHub's
   metadata, the README's `## For agents` section, and the commands table of the generated
   skill, read back by the module that writes it. Nothing is published centrally, because a
