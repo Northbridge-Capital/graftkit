@@ -61,8 +61,8 @@ def test_each_question_defaults_to_the_value_in_the_layer_written(
 
 def test_config_refuses_a_value_the_setting_does_not_allow() -> None:
     result = run(None, "config", "--git-email", "not an email")
-    assert result.code != 0
-    assert "git_email" in result.err
+    assert result.code == 1
+    assert "--git-email 'not an email': git_email: String should match pattern" in result.err
     assert not user_settings_path().exists()
 
 

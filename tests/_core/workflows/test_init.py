@@ -42,4 +42,6 @@ def test_init_without_workflow_or_content(tmp_path: Path, monkeypatch: pytest.Mo
     result = run(None, "init", "--yes")
     assert result.code == 1
     assert "exist already" in result.err
-    assert run(None, "init", "--content-repository", "not a repo", "--yes").code != 0
+    result = run(None, "init", "--content-repository", "not a repo", "--yes")
+    assert result.code == 1
+    assert "--content-repository 'not a repo'" in result.err

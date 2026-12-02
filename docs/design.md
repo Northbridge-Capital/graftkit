@@ -37,8 +37,10 @@ readme         the README's For agents section, which the map shows
 process        the one way git, gh and uv run, failing with the command, its message and a hint
 extension      loading extensions from entry points; Extension.from_package
 tomlfile       reading TOML files, and editing them in place with comments kept
-config, settings, root, identity, patterns, models
-               graftkit.toml, the settings layers, the root, the names, the formats
+config, settings, root, identity, patterns, models, errors
+               graftkit.toml, the settings layers, the root, the names, the formats, the
+               models' base, validation errors as one line
+templates/     what init and extension new scaffold, as string.Template files
 skills/        the skills engine
   catalog        a content release: shared skills, bundles, allow-list, vendors.lock
   resolve        sources -> exact files and a lock (network, no writes)
@@ -46,6 +48,8 @@ skills/        the skills engine
   lock           graftkit.lock
   links          one link per skill for each harness that needs it
   spec           the Agent Skills specification
+  content        a skill's files: read, write, remove, and their content hash
+  harness        each harness: where it reads skills, and whether it needs links
   generate       the generated graftkit skill, and reading its command table back
 testing/       public test helpers and the pytest plugin
 ```

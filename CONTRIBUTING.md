@@ -23,13 +23,16 @@ against the **lowest** dependency versions that `pyproject.toml` allows, and a b
 
 - **Tests mirror the source:** the tests of `src/graftkit/_core/skills/resolve.py` are in
   `tests/_core/skills/test_resolve.py`. Checks of the whole repository (docstrings, the API
-  reference, the agent snapshots) are at the top of `tests/`.
-- **GitHub is faked.** `graftkit.testing.FakeGitHub` holds releases in memory; pass it as
-  `run(..., github=...)`. `tests/builders.py` holds the shared builders (roots, content and
-  vendor releases, extensions, `FakePublisher`), and `OfflineFetcher` fails a test that should
-  not go online. The real `gh` and `git` calls are tested in `tests/_core/test_github.py`,
-  `tests/_core/skills/test_publish.py` and `tests/_core/workflows/test_org.py` against a fake
-  `gh` and local repositories.
+  reference, the agent snapshots, the tests the requirements name) are at the top of `tests/`.
+  A command module (`commands/`) only declares and renders, so its tests run it through
+  `graftkit.testing.run` in its workflow's test module: `commands/org.py` is tested in
+  `tests/_core/workflows/test_org.py`.
+- **GitHub and git are faked.** `graftkit.testing.FakeGitHub` holds releases in memory and
+  `FakeGit` holds clones; pass them as `run(..., github=..., git=...)`. Every test is offline
+  unless it passes one: `OfflineFetcher` and `OfflineGit` (in `tests/builders.py`, with the
+  shared builders) fail it. The real `gh` and `git` calls are tested in
+  `tests/_core/test_github.py` and `tests/_core/test_git.py`, against local repositories, with
+  `gh`'s answers faked in the test.
 - **Run commands the way the CLI does:** `graftkit.testing.run` (or the launcher's `run_here`),
   never a hand-built app, so a test exercises the same path a user does.
 - **Every test runs isolated:** the `graftkit_root` fixture keeps the developer's root, user
