@@ -173,8 +173,8 @@ def test_skills_need_a_root_and_a_table(graftkit_root: Callable[[str], Path]) ->
     assert "no [skills] table" in result.err
 
 
-def test_new_questions_document(graftkit_root: Callable[[str], Path]) -> None:
-    result = _run(graftkit_root(skills_root("claude", "codex")), "skills", "new", "--questions")
+def test_new_describe_document(graftkit_root: Callable[[str], Path]) -> None:
+    result = _run(graftkit_root(skills_root("claude", "codex")), "skills", "new", "--describe")
     assert result.code == 0
     document = json.loads(result.out)
     assert [question["key"] for question in document["questions"]] == ["name", "description"]

@@ -18,8 +18,8 @@ def _entry(command: str, help: str, *, asks: bool = False) -> CommandEntry:
         origin="core",
         help=help,
         agent="run" if asks else "hand-off",
-        options=(),
-        interview={"questions": []} if asks else None,
+        asks_questions=asks,
+        describe={},
     )
 
 

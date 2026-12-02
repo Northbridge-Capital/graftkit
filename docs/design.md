@@ -11,7 +11,7 @@ graftkit <args>                         launcher.main
        (GRAFTKIT_DELEGATED marks the child, so it never delegates again)
   -> run_here: Context.load(root)        the root, its settings, its extension, or why not
        -> build_app: the core commands, then the extension's
-       -> cli-interview-kit App.main     flags, interview, --questions, consents, exit code
+       -> cli-interview-kit App.main     flags, interview, --describe, consents, exit code
 ```
 
 A broken `graftkit.toml` or extension never stops the core: `Context` records the problem,
@@ -114,6 +114,11 @@ testing/       public test helpers and the pytest plugin
 - **The generated skill always points to `org map`,** whether or not `organisation` is set
   where `sync` runs: the skill must be the same on every machine and in CI, so it cannot depend
   on a person's user config.
+- **Agents read an index, then one command's details.** The generated skill lists every
+  command in one line, with no options or examples, so it stays small however many commands a
+  repository adds; an agent runs `<command> --describe` for the one it needs. Examples are
+  declared on the command and checked against its flags when the app is built, so they are
+  never wrong. (Anthropic's MCP-CLI experiment takes the same shape for MCP tools.)
 - **GitHub only through the GitHub CLI.** graftkit never handles a token; authentication is
   whatever `gh auth login` (or `GH_TOKEN` in CI) set up.
 - **Each repository carries its own small CI workflow** (`graftkit init`). All logic lives in

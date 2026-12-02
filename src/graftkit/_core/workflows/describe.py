@@ -12,7 +12,7 @@ from graftkit._core.context import Context
 from graftkit._core.identity import CLI_NAME
 from graftkit._core.models import FrozenModel
 
-DESCRIBE_FORMAT_VERSION = 1
+DESCRIBE_FORMAT_VERSION = 2
 
 Catalog = Callable[[], tuple[tuple[str, Command], ...]]
 """Returns every top-level command with its origin (``core`` or the extension's name)."""
@@ -25,11 +25,9 @@ class CommandEntry(FrozenModel):
     origin: str = Field(description="``core``, or the name of the extension that adds it.")
     help: str = Field(description="What the command does, in one sentence.")
     agent: AgentPolicy = Field(description="Whether an agent may run it or hands it to the user.")
-    options: tuple[dict[str, object], ...] = Field(
-        description="Its plain options, as cli-interview-kit describes them."
-    )
-    interview: dict[str, object] | None = Field(
-        description="Its ``--questions`` document, or None when it asks nothing."
+    asks_questions: bool = Field(description="Whether it runs an interview.")
+    describe: dict[str, object] = Field(
+        description="What its ``--describe`` prints: its examples, options and questions."
     )
 
 
@@ -62,18 +60,13 @@ def _entries(command: Command, path: tuple[str, ...], origin: str) -> Iterator[C
     path = (*path, command.name)
     line = " ".join(path)
     if command.run is not None:
-        options = [option.describe() for option in command.options]
         yield CommandEntry(
             command=line,
             origin=origin,
             help=command.help,
             agent=policy(command),
-            options=tuple(options),
-            interview=(
-                command.interview.document(line, options, command.annotations)
-                if command.interactive
-                else None
-            ),
+            asks_questions=command.interactive,
+            describe=command.document(line),
         )
     for sub in command.subcommands:
         yield from _entries(sub, path, origin)

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -215,7 +216,8 @@ def test_a_root_pinned_to_this_version_delegates_nowhere(world: World) -> None:
 
 def test_the_umbrella_folder_keeps_the_clones_it_has(world: World) -> None:
     done = world.run("umbrella", "org", "clone", "--into", ".")
-    assert "Already in .: tools" in " ".join(done.stderr.split())
+    # The folder is shown resolved, so the report says where the clones are.
+    assert re.search(r"Already in \S+code: tools", " ".join(done.stderr.split()))
     assert [call[:3] for call in world.calls("gh") if call[:2] == ["repo", "clone"]] == [
         ["repo", "clone", "acme/site"]
     ]

@@ -28,7 +28,7 @@ classifiers = [
 ]
 keywords = ["cli", "agent-skills", "ai-agents", "coding-agents", "claude-code", "codex"]
 dependencies = [
-  "cli-interview-kit>=0.3.1,<0.4",
+  "cli-interview-kit>=0.4.0,<0.5",
   "packaging>=23.0",
   "pydantic>=2.7",
   "pyyaml>=6.0",

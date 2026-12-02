@@ -40,12 +40,16 @@ acme-tools = "acme_tools.graftkit:EXTENSION"   # <name> = "<package>.graftkit:EX
 ```
 
 - **Commands declare; workflows do.** A command module holds the `Command` declaration: help,
-  options, interview questions, consents. It hands the answers to a workflow function. Workflows
+  examples, options, interview questions, consents. It hands the answers to a workflow function. Workflows
   take plain values and are tested without the CLI.
 - **The root is given, never computed.** `command(repo)` receives the `Repo`: `repo.root` and the
   validated `repo.config`.
 - **Prompts are questions.** Anything a command asks is an interview `Question` with a flag, so
-  every command also runs unattended (`--yes`) and from an AI agent (`--questions`).
+  every command also runs unattended (`--yes`) and from an AI agent (`--describe`).
+- **Examples show the way.** A command declares `examples`: command lines an agent or a person
+  can copy. cli-interview-kit checks each one against the command's flags when the app is
+  built, so an example that no longer parses fails every test. `--help` and `--describe` show
+  them.
 - **Errors are `CliError`.** Raise it with a message that says what to do; the CLI prints it and
   exits 1. Anything else is a bug and prints a pointer to `--debug`.
 - **Output goes through `invocation.console`.** `print` for results, `info`, `success`,
@@ -84,7 +88,7 @@ checks, local scaffolding); leave deploys, releases and anything that changes sh
 
 `graftkit describe --json` reports each command's policy, and `graftkit skills sync` writes the
 `graftkit` skill: every command of the repository, core and extension, with what it does, its
-policy, and how to run it through `--questions`. `skills sync --check` fails when the commands
+policy, and how to read one command's examples, options and questions with `--describe`. `skills sync --check` fails when the commands
 change until the skill is regenerated.
 
 ## The README's `For agents` section

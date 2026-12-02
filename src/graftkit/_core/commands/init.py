@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from cli_interview_kit import CliError, Command, Interview, Invocation, Question
+from cli_interview_kit import CliError, Command, Example, Interview, Invocation, Question
 
 from graftkit._core.agent import RUN
 from graftkit._core.commands._shared import setting_question
@@ -23,6 +23,12 @@ def command(context: Context) -> Command:
         name="init",
         annotations=RUN,
         help=f"Make the current folder a root: {CONFIG_FILE}, settings and a CI check.",
+        examples=(
+            Example(
+                argv=("--yes", "--harnesses", "claude", "--harnesses", "codex"),
+                says="Make a root that serves Claude Code and Codex, with the CI check.",
+            ),
+        ),
         interview=Interview(
             questions=(
                 Question(

@@ -91,7 +91,6 @@ def clone(
     settings: Settings, organisation: str, github: Fetcher, git: Git, into: Path, step: Step
 ) -> CloneReport:
     """Clone every visible, non-archived repository missing from a folder, with the identity."""
-    _require_clones_folder(into, organisation)
     identity = {"user.name": settings.git_name, "user.email": settings.git_email}
     # Set by the clone itself, so a clone never exists without the identity.
     config = {key: value for key, value in identity.items() if value is not None}
@@ -116,7 +115,6 @@ def clone(
 
 def sync(organisation: str, github: Fetcher, git: Git, into: Path, step: Step) -> SyncReport:
     """Fast-forward every clean clone in a folder; report the ones left alone, and why."""
-    _require_clones_folder(into, organisation)
     active = _active(organisation, github)
     updated: list[str] = []
     current: list[str] = []
@@ -144,15 +142,17 @@ def sync(organisation: str, github: Fetcher, git: Git, into: Path, step: Step) -
     )
 
 
-def _require_clones_folder(into: Path, organisation: str) -> None:
-    """Fail if a folder is in a checkout or a root, where the clones would nest in a repository."""
+def clones_folder(into: Path, organisation: str) -> Path:
+    """Return the folder for the clones, or fail if it is in a checkout or a root."""
     folder = into.resolve()
     for parent in (folder, *folder.parents):
         if (parent / ".git").exists() or (parent / CONFIG_FILE).is_file():
+            where = "is a repository" if parent == folder else f"is inside {parent}, a repository"
             raise CliError(
-                f"{folder} is inside {parent}, a repository, so the clones would nest in it. "
+                f"{folder} {where}, so the clones would nest in it. "
                 f"Keep them in a folder of their own: `--into ~/code/{organisation}`."
             )
+    return folder
 
 
 def _active(organisation: str, github: Fetcher) -> tuple[Repository, ...]:
