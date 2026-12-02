@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "root": null,
   "extension": null,
   "problems": [],
@@ -9,10 +9,17 @@
       "origin": "core",
       "help": "Ask for every setting; write your user config, or this root's with --in-root.",
       "agent": "run",
-      "options": [],
-      "interview": {
+      "asks_questions": true,
+      "describe": {
         "version": 1,
         "command": "graftkit config --yes",
+        "help": "Ask for every setting; write your user config, or this root's with --in-root.",
+        "examples": [
+          {
+            "command": "graftkit config --yes --organisation acme",
+            "says": "Set your organisation in your user config; keep the other settings."
+          }
+        ],
         "how_to_answer": {
           "text": "--flag VALUE",
           "select": "--flag CHOICE",
@@ -42,7 +49,8 @@
           "choices_from/items_from/suggestions_from name a dynamic source; choices_now, items_now and suggestions_now list its current values when it is local, otherwise the CLI checks the answer when it runs.",
           "prompted false: a setting the terminal interview never asks.",
           "consents: confirmations the run may need, given by --yes.",
-          "annotations: strings the app attaches to the command; the app defines what they mean."
+          "annotations: strings the app attaches to the command; the app defines what they mean.",
+          "examples: command lines that run the command, each checked against its flags."
         ],
         "questions": [
           {
@@ -180,65 +188,132 @@
       "origin": "core",
       "help": "Show every setting, its value, and the layer it comes from.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "--json",
-          "kind": "switch",
-          "help": "Print the settings as JSON."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit config show",
+        "help": "Show every setting, its value, and the layer it comes from.",
+        "examples": [
+          {
+            "command": "graftkit config show --json",
+            "says": "Print every setting and its layer as JSON."
+          }
+        ],
+        "options": [
+          {
+            "flag": "--json",
+            "kind": "switch",
+            "help": "Print the settings as JSON."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit config unset",
       "origin": "core",
       "help": "Remove a setting from your user config, or this root's with --in-root.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "name",
-          "kind": "positional",
-          "help": "The setting."
-        },
-        {
-          "flag": "--in-root",
-          "kind": "switch",
-          "help": "Remove it from the root's [settings] in graftkit.toml."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit config unset",
+        "help": "Remove a setting from your user config, or this root's with --in-root.",
+        "examples": [
+          {
+            "command": "graftkit config unset git_email",
+            "says": "Remove git_email from your user config."
+          },
+          {
+            "command": "graftkit config unset content_repository --in-root",
+            "says": "Remove content_repository from this root's [settings]."
+          }
+        ],
+        "options": [
+          {
+            "flag": "name",
+            "kind": "positional",
+            "help": "The setting."
+          },
+          {
+            "flag": "--in-root",
+            "kind": "switch",
+            "help": "Remove it from the root's [settings] in graftkit.toml."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit describe",
       "origin": "core",
       "help": "List every command available in this root.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "--json",
-          "kind": "switch",
-          "help": "Print every command, with its options and questions, as JSON."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit describe",
+        "help": "List every command available in this root.",
+        "examples": [
+          {
+            "command": "graftkit describe --json",
+            "says": "Print every command, with what --describe prints."
+          }
+        ],
+        "options": [
+          {
+            "flag": "--json",
+            "kind": "switch",
+            "help": "Print every command, with its options, examples and questions, as JSON."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit doctor",
       "origin": "core",
       "help": "Check the tools this CLI needs and this root.",
       "agent": "run",
-      "options": [],
-      "interview": null
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit doctor",
+        "help": "Check the tools this CLI needs and this root.",
+        "examples": [
+          {
+            "command": "graftkit doctor",
+            "says": "Check uv, git, gh, the settings and this root."
+          }
+        ],
+        "options": [],
+        "annotations": {
+          "graftkit.agent": "run"
+        }
+      }
     },
     {
       "command": "graftkit extension new",
       "origin": "core",
       "help": "Scaffold an extension with one example command and its tests.",
       "agent": "run",
-      "options": [],
-      "interview": {
+      "asks_questions": true,
+      "describe": {
         "version": 1,
         "command": "graftkit extension new --yes",
+        "help": "Scaffold an extension with one example command and its tests.",
+        "examples": [
+          {
+            "command": "graftkit extension new --yes --name billing-tools --package billing_tools",
+            "says": "Scaffold the extension billing-tools in the package billing_tools."
+          }
+        ],
         "how_to_answer": {
           "text": "--flag VALUE",
           "select": "--flag CHOICE",
@@ -268,7 +343,8 @@
           "choices_from/items_from/suggestions_from name a dynamic source; choices_now, items_now and suggestions_now list its current values when it is local, otherwise the CLI checks the answer when it runs.",
           "prompted false: a setting the terminal interview never asks.",
           "consents: confirmations the run may need, given by --yes.",
-          "annotations: strings the app attaches to the command; the app defines what they mean."
+          "annotations: strings the app attaches to the command; the app defines what they mean.",
+          "examples: command lines that run the command, each checked against its flags."
         ],
         "questions": [
           {
@@ -334,18 +410,39 @@
       "origin": "core",
       "help": "Check this root's extension against the command standard.",
       "agent": "run",
-      "options": [],
-      "interview": null
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit extension check",
+        "help": "Check this root's extension against the command standard.",
+        "examples": [
+          {
+            "command": "graftkit extension check",
+            "says": "Check every command of this root's extension."
+          }
+        ],
+        "options": [],
+        "annotations": {
+          "graftkit.agent": "run"
+        }
+      }
     },
     {
       "command": "graftkit init",
       "origin": "core",
       "help": "Make the current folder a root: graftkit.toml, settings and a CI check.",
       "agent": "run",
-      "options": [],
-      "interview": {
+      "asks_questions": true,
+      "describe": {
         "version": 1,
         "command": "graftkit init --yes",
+        "help": "Make the current folder a root: graftkit.toml, settings and a CI check.",
+        "examples": [
+          {
+            "command": "graftkit init --yes --harnesses claude --harnesses codex",
+            "says": "Make a root that serves Claude Code and Codex, with the CI check."
+          }
+        ],
         "how_to_answer": {
           "text": "--flag VALUE",
           "select": "--flag CHOICE",
@@ -375,7 +472,8 @@
           "choices_from/items_from/suggestions_from name a dynamic source; choices_now, items_now and suggestions_now list its current values when it is local, otherwise the CLI checks the answer when it runs.",
           "prompted false: a setting the terminal interview never asks.",
           "consents: confirmations the run may need, given by --yes.",
-          "annotations: strings the app attaches to the command; the app defines what they mean."
+          "annotations: strings the app attaches to the command; the app defines what they mean.",
+          "examples: command lines that run the command, each checked against its flags."
         ],
         "questions": [
           {
@@ -472,248 +570,475 @@
       "origin": "core",
       "help": "List the organisation's repositories you can see, and your access.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "--json",
-          "kind": "switch",
-          "help": "Print the repositories as JSON."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit org repos",
+        "help": "List the organisation's repositories you can see, and your access.",
+        "examples": [
+          {
+            "command": "graftkit org repos --json",
+            "says": "Print the repositories and your access as JSON."
+          }
+        ],
+        "options": [
+          {
+            "flag": "--json",
+            "kind": "switch",
+            "help": "Print the repositories as JSON."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit org map",
       "origin": "core",
       "help": "Show what each repository offers others, and its commands.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "--json",
-          "kind": "switch",
-          "help": "Print the map as JSON."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit org map",
+        "help": "Show what each repository offers others, and its commands.",
+        "examples": [
+          {
+            "command": "graftkit org map --json",
+            "says": "Print the map as JSON, for agents."
+          }
+        ],
+        "options": [
+          {
+            "flag": "--json",
+            "kind": "switch",
+            "help": "Print the map as JSON."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit org search",
       "origin": "core",
       "help": "Search the code of the repositories you can read.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "query",
-          "kind": "positional",
-          "help": "What to search for."
-        },
-        {
-          "flag": "--repo",
-          "kind": "value",
-          "help": "Search only this repository of the organisation."
-        },
-        {
-          "flag": "--limit",
-          "kind": "value",
-          "help": "The most files to show; default 30."
-        },
-        {
-          "flag": "--json",
-          "kind": "switch",
-          "help": "Print the matching files as JSON."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit org search",
+        "help": "Search the code of the repositories you can read.",
+        "examples": [
+          {
+            "command": "graftkit org search 'def deploy'",
+            "says": "Find `def deploy` in every repository you can read."
+          },
+          {
+            "command": "graftkit org search graftkit.toml --repo tools --limit 5",
+            "says": "Find graftkit.toml in the repository tools; show at most 5 files."
+          }
+        ],
+        "options": [
+          {
+            "flag": "query",
+            "kind": "positional",
+            "help": "What to search for."
+          },
+          {
+            "flag": "--repo",
+            "kind": "value",
+            "help": "Search only this repository of the organisation."
+          },
+          {
+            "flag": "--limit",
+            "kind": "value",
+            "help": "The most files to show; default 30."
+          },
+          {
+            "flag": "--json",
+            "kind": "switch",
+            "help": "Print the matching files as JSON."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit org clone",
       "origin": "core",
       "help": "Clone every repository you can see that the folder lacks.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "--into",
-          "kind": "value",
-          "help": "The folder that holds the clones; default the current one."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit org clone",
+        "help": "Clone every repository you can see that the folder lacks.",
+        "examples": [
+          {
+            "command": "graftkit org clone --into ../acme",
+            "says": "Clone what is missing into ../acme, next to this folder."
+          }
+        ],
+        "options": [
+          {
+            "flag": "--into",
+            "kind": "value",
+            "help": "The folder that holds the clones; default the current one."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit org sync",
       "origin": "core",
       "help": "Fast-forward every clean clone in the folder.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "--into",
-          "kind": "value",
-          "help": "The folder that holds the clones; default the current one."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit org sync",
+        "help": "Fast-forward every clean clone in the folder.",
+        "examples": [
+          {
+            "command": "graftkit org sync --into ../acme",
+            "says": "Fast-forward every clean clone in ../acme."
+          }
+        ],
+        "options": [
+          {
+            "flag": "--into",
+            "kind": "value",
+            "help": "The folder that holds the clones; default the current one."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit skills status",
       "origin": "core",
       "help": "Show every skill, where it comes from, and what needs attention.",
       "agent": "run",
-      "options": [],
-      "interview": null
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit skills status",
+        "help": "Show every skill, where it comes from, and what needs attention.",
+        "examples": [
+          {
+            "command": "graftkit skills status",
+            "says": "List every skill, its origin and its state."
+          }
+        ],
+        "options": [],
+        "annotations": {
+          "graftkit.agent": "run"
+        }
+      }
     },
     {
       "command": "graftkit skills sync",
       "origin": "core",
       "help": "Install the sources' skills, link every skill for each harness, validate.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "--check",
-          "kind": "switch",
-          "help": "Change nothing and stay offline; fail on any difference or error."
-        },
-        {
-          "flag": "--force",
-          "kind": "switch",
-          "help": "Reinstall managed skills, replacing edits made by hand."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit skills sync",
+        "help": "Install the sources' skills, link every skill for each harness, validate.",
+        "examples": [
+          {
+            "command": "graftkit skills sync",
+            "says": "Install, link and validate every skill."
+          },
+          {
+            "command": "graftkit skills sync --check",
+            "says": "For CI: change nothing, stay offline, fail on any difference."
+          }
+        ],
+        "options": [
+          {
+            "flag": "--check",
+            "kind": "switch",
+            "help": "Change nothing and stay offline; fail on any difference or error."
+          },
+          {
+            "flag": "--force",
+            "kind": "switch",
+            "help": "Reinstall managed skills, replacing edits made by hand."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit skills update",
       "origin": "core",
       "help": "Move source versions to their latest release (or --to), then sync.",
       "agent": "hand-off",
-      "options": [
-        {
-          "flag": "source",
-          "kind": "positional",
-          "help": "`shared` or a vendor; default every source this root pins."
-        },
-        {
-          "flag": "--to",
-          "kind": "value",
-          "help": "The tag to move to; needs a source."
-        },
-        {
-          "flag": "--pr",
-          "kind": "switch",
-          "help": "Make the update on a new branch and open a pull request with it."
-        }
-      ],
-      "interview": null
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit skills update",
+        "help": "Move source versions to their latest release (or --to), then sync.",
+        "examples": [
+          {
+            "command": "graftkit skills update --pr",
+            "says": "Move every source to its latest release, as a pull request."
+          },
+          {
+            "command": "graftkit skills update shared --to v1.4.0",
+            "says": "Move `shared` to v1.4.0."
+          }
+        ],
+        "options": [
+          {
+            "flag": "source",
+            "kind": "positional",
+            "help": "`shared` or a vendor; default every source this root pins."
+          },
+          {
+            "flag": "--to",
+            "kind": "value",
+            "help": "The tag to move to; needs a source."
+          },
+          {
+            "flag": "--pr",
+            "kind": "switch",
+            "help": "Make the update on a new branch and open a pull request with it."
+          }
+        ],
+        "annotations": {}
+      }
     },
     {
       "command": "graftkit skills add",
       "origin": "core",
       "help": "Add a source's skills or bundles to this root, then sync.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "source",
-          "kind": "positional",
-          "help": "`shared`, or a vendor name."
-        },
-        {
-          "flag": "skills",
-          "kind": "positional",
-          "help": "Skill names."
-        },
-        {
-          "flag": "--bundle",
-          "kind": "append",
-          "help": "A shared bundle."
-        },
-        {
-          "flag": "--all",
-          "kind": "switch",
-          "help": "Every skill of a vendor."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit skills add",
+        "help": "Add a source's skills or bundles to this root, then sync.",
+        "examples": [
+          {
+            "command": "graftkit skills add shared --bundle common",
+            "says": "Add the shared bundle common."
+          },
+          {
+            "command": "graftkit skills add databricks --all",
+            "says": "Add every skill of the vendor databricks."
+          }
+        ],
+        "options": [
+          {
+            "flag": "source",
+            "kind": "positional",
+            "help": "`shared`, or a vendor name."
+          },
+          {
+            "flag": "skills",
+            "kind": "positional",
+            "help": "Skill names."
+          },
+          {
+            "flag": "--bundle",
+            "kind": "append",
+            "help": "A shared bundle."
+          },
+          {
+            "flag": "--all",
+            "kind": "switch",
+            "help": "Every skill of a vendor."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit skills remove",
       "origin": "core",
       "help": "Remove skills, bundles or a whole source from this root, then sync.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "source",
-          "kind": "positional",
-          "help": "`shared`, or a vendor name."
-        },
-        {
-          "flag": "skills",
-          "kind": "positional",
-          "help": "Skill names."
-        },
-        {
-          "flag": "--bundle",
-          "kind": "append",
-          "help": "A shared bundle."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit skills remove",
+        "help": "Remove skills, bundles or a whole source from this root, then sync.",
+        "examples": [
+          {
+            "command": "graftkit skills remove shared --bundle common",
+            "says": "Remove the shared bundle common."
+          },
+          {
+            "command": "graftkit skills remove databricks",
+            "says": "Remove the vendor databricks and all its skills."
+          }
+        ],
+        "options": [
+          {
+            "flag": "source",
+            "kind": "positional",
+            "help": "`shared`, or a vendor name."
+          },
+          {
+            "flag": "skills",
+            "kind": "positional",
+            "help": "Skill names."
+          },
+          {
+            "flag": "--bundle",
+            "kind": "append",
+            "help": "A shared bundle."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit skills promote",
       "origin": "core",
       "help": "Propose a skill to the content repository as a pull request.",
       "agent": "hand-off",
-      "options": [
-        {
-          "flag": "skill",
-          "kind": "positional",
-          "help": "One of this root's own skills, or `vendor/skill`."
-        },
-        {
-          "flag": "--bundle",
-          "kind": "value",
-          "help": "Add it to this bundle."
-        }
-      ],
-      "interview": null
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit skills promote",
+        "help": "Propose a skill to the content repository as a pull request.",
+        "examples": [
+          {
+            "command": "graftkit skills promote release-notes",
+            "says": "Propose this root's skill release-notes."
+          },
+          {
+            "command": "graftkit skills promote databricks/databricks-core --bundle data",
+            "says": "Add a vendor skill to the shared bundle data."
+          }
+        ],
+        "options": [
+          {
+            "flag": "skill",
+            "kind": "positional",
+            "help": "One of this root's own skills, or `vendor/skill`."
+          },
+          {
+            "flag": "--bundle",
+            "kind": "value",
+            "help": "Add it to this bundle."
+          }
+        ],
+        "annotations": {}
+      }
     },
     {
       "command": "graftkit skills review",
       "origin": "core",
       "help": "In the content repository: pin bundled vendor skills, check the release.",
       "agent": "run",
-      "options": [
-        {
-          "flag": "--check",
-          "kind": "switch",
-          "help": "Write nothing; fail if vendors.lock is out of date."
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit skills review",
+        "help": "In the content repository: pin bundled vendor skills, check the release.",
+        "examples": [
+          {
+            "command": "graftkit skills review",
+            "says": "Pin every bundled vendor skill in vendors.lock."
+          },
+          {
+            "command": "graftkit skills review --check",
+            "says": "For CI: fail if vendors.lock is out of date."
+          }
+        ],
+        "options": [
+          {
+            "flag": "--check",
+            "kind": "switch",
+            "help": "Write nothing; fail if vendors.lock is out of date."
+          }
+        ],
+        "annotations": {
+          "graftkit.agent": "run"
         }
-      ],
-      "interview": null
+      }
     },
     {
       "command": "graftkit skills vendors",
       "origin": "core",
       "help": "List the allow-listed vendors at the pinned content release.",
       "agent": "run",
-      "options": [],
-      "interview": null
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit skills vendors",
+        "help": "List the allow-listed vendors at the pinned content release.",
+        "examples": [
+          {
+            "command": "graftkit skills vendors",
+            "says": "List the vendors this root may add skills from."
+          }
+        ],
+        "options": [],
+        "annotations": {
+          "graftkit.agent": "run"
+        }
+      }
     },
     {
       "command": "graftkit skills validate",
       "origin": "core",
       "help": "Check this root's own skills against the Agent Skills specification.",
       "agent": "run",
-      "options": [],
-      "interview": null
+      "asks_questions": false,
+      "describe": {
+        "version": 1,
+        "command": "graftkit skills validate",
+        "help": "Check this root's own skills against the Agent Skills specification.",
+        "examples": [
+          {
+            "command": "graftkit skills validate",
+            "says": "Check every skill this root owns."
+          }
+        ],
+        "options": [],
+        "annotations": {
+          "graftkit.agent": "run"
+        }
+      }
     },
     {
       "command": "graftkit skills new",
       "origin": "core",
       "help": "Create a skill in .agents/skills and link it.",
       "agent": "run",
-      "options": [],
-      "interview": {
+      "asks_questions": true,
+      "describe": {
         "version": 1,
         "command": "graftkit skills new --yes",
+        "help": "Create a skill in .agents/skills and link it.",
+        "examples": [
+          {
+            "command": "graftkit skills new --yes --name release-notes --description 'Write release notes.'",
+            "says": "Create the skill release-notes and link it for every harness."
+          }
+        ],
         "how_to_answer": {
           "text": "--flag VALUE",
           "select": "--flag CHOICE",
@@ -743,7 +1068,8 @@
           "choices_from/items_from/suggestions_from name a dynamic source; choices_now, items_now and suggestions_now list its current values when it is local, otherwise the CLI checks the answer when it runs.",
           "prompted false: a setting the terminal interview never asks.",
           "consents: confirmations the run may need, given by --yes.",
-          "annotations: strings the app attaches to the command; the app defines what they mean."
+          "annotations: strings the app attaches to the command; the app defines what they mean.",
+          "examples: command lines that run the command, each checked against its flags."
         ],
         "questions": [
           {

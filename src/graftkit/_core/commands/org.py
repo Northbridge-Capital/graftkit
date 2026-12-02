@@ -9,7 +9,7 @@ import re
 from argparse import ArgumentTypeError
 from pathlib import Path
 
-from cli_interview_kit import CliError, Command, Invocation, Option
+from cli_interview_kit import CliError, Command, Example, Invocation, Option
 from rich.table import Table
 from rich.text import Text
 
@@ -18,7 +18,7 @@ from graftkit._core.commands._shared import json_option, print_json
 from graftkit._core.context import Context
 from graftkit._core.identity import CLI_NAME
 from graftkit._core.patterns import REPOSITORY_NAME
-from graftkit._core.workflows.org import clone, org_map, repositories, search, sync
+from graftkit._core.workflows.org import clone, clones_folder, org_map, repositories, search, sync
 
 SEARCH_LIMIT = 30
 """How many files ``org search`` returns unless told otherwise; ``gh search code``'s default."""
@@ -32,8 +32,8 @@ def command(context: Context) -> Command:
         return context.settings.require("organisation")
 
     def into(invocation: Invocation) -> Path:
-        """Return the folder that holds the clones."""
-        return Path(invocation.options["into"] or ".")
+        """Return the folder that holds the clones, checked before anything is shown or asked."""
+        return clones_folder(Path(invocation.options["into"] or "."), organisation())
 
     def clone_all(invocation: Invocation) -> None:
         """Clone what is missing, then say what was cloned, what was there, and what failed."""
@@ -54,8 +54,9 @@ def command(context: Context) -> Command:
 
     def sync_all(invocation: Invocation) -> None:
         """Fast-forward the clones, then say what moved and what was left alone, and why."""
+        folder = into(invocation)
         with invocation.console.progress("Syncing") as step:
-            report = sync(organisation(), context.github, context.git, into(invocation), step)
+            report = sync(organisation(), context.github, context.git, folder, step)
         for name in report.updated:
             invocation.console.success(f"Updated {name}")
         if report.current:
@@ -125,6 +126,11 @@ def command(context: Context) -> Command:
                 name="repos",
                 annotations=RUN,
                 help="List the organisation's repositories you can see, and your access.",
+                examples=(
+                    Example(
+                        argv=("--json",), says="Print the repositories and your access as JSON."
+                    ),
+                ),
                 options=(json_option("the repositories"),),
                 run=repos,
             ),
@@ -132,6 +138,7 @@ def command(context: Context) -> Command:
                 name="map",
                 annotations=RUN,
                 help="Show what each repository offers others, and its commands.",
+                examples=(Example(argv=("--json",), says="Print the map as JSON, for agents."),),
                 options=(json_option("the map"),),
                 run=show_map,
             ),
@@ -139,6 +146,16 @@ def command(context: Context) -> Command:
                 name="search",
                 annotations=RUN,
                 help="Search the code of the repositories you can read.",
+                examples=(
+                    Example(
+                        argv=("def deploy",),
+                        says="Find `def deploy` in every repository you can read.",
+                    ),
+                    Example(
+                        argv=("graftkit.toml", "--repo", "tools", "--limit", "5"),
+                        says="Find graftkit.toml in the repository tools; show at most 5 files.",
+                    ),
+                ),
                 options=(
                     Option(dest="query", kind="positional", help="What to search for."),
                     Option(
@@ -161,6 +178,12 @@ def command(context: Context) -> Command:
                 name="clone",
                 annotations=RUN,
                 help="Clone every repository you can see that the folder lacks.",
+                examples=(
+                    Example(
+                        argv=("--into", "../acme"),
+                        says="Clone what is missing into ../acme, next to this folder.",
+                    ),
+                ),
                 options=(_INTO,),
                 run=clone_all,
             ),
@@ -168,6 +191,12 @@ def command(context: Context) -> Command:
                 name="sync",
                 annotations=RUN,
                 help="Fast-forward every clean clone in the folder.",
+                examples=(
+                    Example(
+                        argv=("--into", "../acme"),
+                        says="Fast-forward every clean clone in ../acme.",
+                    ),
+                ),
                 options=(_INTO,),
                 run=sync_all,
             ),

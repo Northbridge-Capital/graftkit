@@ -9,6 +9,7 @@ from cli_interview_kit import (
     CliError,
     Command,
     Console,
+    Example,
     Interview,
     Invocation,
     Option,
@@ -45,12 +46,20 @@ def command(context: Context, catalog: Catalog) -> Command:
                 name="status",
                 annotations=RUN,
                 help="Show every skill, where it comes from, and what needs attention.",
+                examples=(Example(argv=(), says="List every skill, its origin and its state."),),
                 run=lambda i: _status(context, catalog, i),
             ),
             Command(
                 name="sync",
                 annotations=RUN,
                 help="Install the sources' skills, link every skill for each harness, validate.",
+                examples=(
+                    Example(argv=(), says="Install, link and validate every skill."),
+                    Example(
+                        argv=("--check",),
+                        says="For CI: change nothing, stay offline, fail on any difference.",
+                    ),
+                ),
                 options=(
                     Option(
                         dest="check",
@@ -70,6 +79,13 @@ def command(context: Context, catalog: Catalog) -> Command:
             Command(
                 name="update",
                 help="Move source versions to their latest release (or --to), then sync.",
+                examples=(
+                    Example(
+                        argv=("--pr",),
+                        says="Move every source to its latest release, as a pull request.",
+                    ),
+                    Example(argv=(SHARED, "--to", "v1.4.0"), says=f"Move `{SHARED}` to v1.4.0."),
+                ),
                 options=(
                     Option(
                         dest="source",
@@ -90,6 +106,15 @@ def command(context: Context, catalog: Catalog) -> Command:
                 name="add",
                 annotations=RUN,
                 help="Add a source's skills or bundles to this root, then sync.",
+                examples=(
+                    Example(
+                        argv=(SHARED, "--bundle", "common"), says="Add the shared bundle common."
+                    ),
+                    Example(
+                        argv=("databricks", "--all"),
+                        says="Add every skill of the vendor databricks.",
+                    ),
+                ),
                 options=(
                     _SOURCE,
                     _SKILLS,
@@ -102,12 +127,30 @@ def command(context: Context, catalog: Catalog) -> Command:
                 name="remove",
                 annotations=RUN,
                 help="Remove skills, bundles or a whole source from this root, then sync.",
+                examples=(
+                    Example(
+                        argv=(SHARED, "--bundle", "common"), says="Remove the shared bundle common."
+                    ),
+                    Example(
+                        argv=("databricks",),
+                        says="Remove the vendor databricks and all its skills.",
+                    ),
+                ),
                 options=(_SOURCE, _SKILLS, _BUNDLE),
                 run=lambda i: _remove(context, catalog, i),
             ),
             Command(
                 name="promote",
                 help="Propose a skill to the content repository as a pull request.",
+                examples=(
+                    Example(
+                        argv=("release-notes",), says="Propose this root's skill release-notes."
+                    ),
+                    Example(
+                        argv=("databricks/databricks-core", "--bundle", "data"),
+                        says="Add a vendor skill to the shared bundle data.",
+                    ),
+                ),
                 options=(
                     Option(
                         dest="skill",
@@ -122,6 +165,15 @@ def command(context: Context, catalog: Catalog) -> Command:
                 name="review",
                 annotations=RUN,
                 help="In the content repository: pin bundled vendor skills, check the release.",
+                examples=(
+                    Example(
+                        argv=(), says=f"Pin every bundled vendor skill in {VENDORS_LOCK_FILE}."
+                    ),
+                    Example(
+                        argv=("--check",),
+                        says=f"For CI: fail if {VENDORS_LOCK_FILE} is out of date.",
+                    ),
+                ),
                 options=(
                     Option(
                         dest="check",
@@ -135,18 +187,34 @@ def command(context: Context, catalog: Catalog) -> Command:
                 name="vendors",
                 annotations=RUN,
                 help="List the allow-listed vendors at the pinned content release.",
+                examples=(
+                    Example(argv=(), says="List the vendors this root may add skills from."),
+                ),
                 run=lambda i: _vendors(context, catalog, i),
             ),
             Command(
                 name="validate",
                 annotations=RUN,
                 help="Check this root's own skills against the Agent Skills specification.",
+                examples=(Example(argv=(), says="Check every skill this root owns."),),
                 run=lambda i: _validate(context, catalog, i),
             ),
             Command(
                 name="new",
                 annotations=RUN,
                 help=f"Create a skill in {CANONICAL_DIR} and link it.",
+                examples=(
+                    Example(
+                        argv=(
+                            "--yes",
+                            "--name",
+                            "release-notes",
+                            "--description",
+                            "Write release notes.",
+                        ),
+                        says="Create the skill release-notes and link it for every harness.",
+                    ),
+                ),
                 interview=Interview(
                     questions=(
                         Question(

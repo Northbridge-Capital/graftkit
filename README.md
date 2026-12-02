@@ -20,11 +20,11 @@ Copilot, Cursor, opencode, pi, or your own harness).
   locked, hash-verified, and linked for every harness.
 - **Agent-ready commands.** Every command is a
   [cli-interview-kit](https://pypi.org/project/cli-interview-kit/) declaration, so it runs as an
-  interview, from flags, or from an agent: `--questions` prints the interview as JSON,
-  `graftkit describe --json` lists every command in the repository, and each command says
-  whether an agent may run it itself or must hand it to the user. `skills sync` writes this
-  into a generated `graftkit` skill, so agents know the repository's commands without being
-  told.
+  interview, from flags, or from an agent: `<command> --describe` prints one command's
+  examples, options and questions as JSON, `graftkit describe --json` lists every command in
+  the repository, and each command says whether an agent may run it itself or must hand it to
+  the user. `skills sync` writes the commands into a generated `graftkit` skill, one line
+  each, so agents know them without being told and read the details only when they need them.
 
 ## Why
 

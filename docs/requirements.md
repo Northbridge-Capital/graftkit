@@ -45,9 +45,10 @@ and the repository's own. People, CI and AI agents use the same commands.
 
 | ID | Requirement | Verified by |
 |---|---|---|
-| F13 | `describe --json` lists every command of the root, core and extension, with its options, questions and agent policy, as a versioned document. | `test_describe_matches_the_snapshot`, `test_describe_json_lists_core_and_extension_commands` |
+| F13 | `describe --json` lists every command of the root, core and extension, with its agent policy and what its `--describe` prints (examples, options, questions), as a versioned document. | `test_describe_matches_the_snapshot`, `test_describe_json_lists_core_and_extension_commands` |
 | F14 | A command is `hand-off` unless it declares `graftkit.agent = "run"`; an unknown `graftkit.*` annotation or value breaks the standard. | `test_policy_defaults_to_hand_off`, `test_conformance_rejects_bad_annotations` |
 | F15 | `skills sync` writes the generated `graftkit` skill from the root's commands, rebuilds it offline when they change, and never mistakes it for, or overwrites, a local skill. | `test_sync_generates_a_skill_of_the_root_commands`, `test_a_local_skill_with_the_generated_name_is_refused`, `test_the_generated_skill_matches_the_snapshot` |
+| F30 | The core commands declare examples, and `<command> --describe` prints that command's examples, options and questions; the generated skill sends agents to `--describe` for one command, not to the whole `describe --json`. | `test_describe_json_lists_core_and_extension_commands`, `test_new_describe_document`, `test_the_generated_skill_matches_the_snapshot` |
 
 ### The organisation
 
@@ -58,7 +59,7 @@ and the repository's own. People, CI and AI agents use the same commands.
 | F18 | `org search` searches the organisation's code through `gh search code`, so it finds only what the person can read; `--repo` narrows it to one repository, `--limit` caps it, and an invalid value of either is a usage error naming the value. An answer that does not parse, or a refusal such as a rate limit, fails loudly with the command and the reason. | `test_search_finds_text_in_the_repositories_the_person_can_read`, `test_search_code_runs_gh_search_and_reads_its_answer`, `test_search_refuses_an_invalid_option`, `test_a_failed_search_says_which_command_and_why`, `test_a_search_answer_that_does_not_parse_fails_loudly` |
 | F19 | `org clone` clones, through `gh`, every visible repository that is not archived and is missing from the folder, and sets the `git_name`/`git_email` identity, when set, as part of each clone, so no clone exists without it. A failed clone stops the command with git's reason, after saying what it did clone; running it again continues. | `test_clone_adds_what_is_missing_with_the_identity`, `test_clone_keeps_git_s_identity_when_none_is_set`, `test_a_failed_clone_stops_and_says_why_and_running_it_again_continues`, `test_clone_sets_the_config_as_it_clones` |
 | F20 | `org sync` fast-forwards every clean clone in the folder and changes nothing else: a clone with local changes (untracked files included), one that cannot fast-forward, one whose configured `origin` is not the repository (any URL form of it counts), one not on the default branch, an empty repository or a folder that is not a clone is skipped with the reason, and a repository with no clone is listed. | `test_sync_fast_forwards_clean_clones_and_says_why_it_skipped_others`, `test_sync_leaves_a_diverged_clone_alone`, `test_sync_leaves_a_clone_of_another_repository_alone`, `test_sync_accepts_every_form_of_the_origin_url`, `test_sync_leaves_a_clone_off_its_default_branch_alone`, `test_origin_branch_and_cleanliness`, `test_fast_forward_says_whether_it_moved`, `test_fast_forward_refuses_a_diverged_clone` |
-| F29 | `org clone` and `org sync` refuse a folder inside a checkout or a root, before asking GitHub anything, so clones never nest in a repository; the error suggests a folder of their own. | `test_clone_and_sync_refuse_a_folder_inside_a_repository`, `test_each_place_a_command_runs_in` |
+| F29 | `org clone` and `org sync` refuse a folder inside a checkout or a root, or one that is a repository itself, before asking GitHub anything or showing progress, so clones never nest in a repository; the error suggests a folder of their own. | `test_clone_and_sync_refuse_a_folder_inside_a_repository`, `test_a_repository_itself_is_named_as_one`, `test_each_place_a_command_runs_in` |
 | F21 | Opening a pull request (`skills promote`, `skills update --pr`) first asks GitHub for the person's access to the target repository and, below `WRITE`, fails before anything is cloned, branched or edited, naming the repository and the access needed. | `test_proposing_without_write_access_fails_before_anything_is_written`, `test_write_access_or_more_may_propose`, `test_an_access_answer_that_does_not_parse_fails_loudly` |
 | F22 | `doctor` warns, without failing, when a root's README lacks the `## For agents` section or its three bullets (`Provides`, `Concepts`, `Entry points`, in that order and nothing else). | `test_doctor_warns_about_a_readme_without_the_for_agents_section`, `test_a_readme_that_departs_from_the_convention_says_how`, `test_a_readme_with_the_three_bullets_follows_the_convention` |
 
@@ -90,7 +91,7 @@ and the repository's own. People, CI and AI agents use the same commands.
   [GitHub CLI](https://cli.github.com/) (`gh auth login`) are needed for skills from GitHub and
   for pull requests. `graftkit doctor` checks all three.
 - **Harnesses:** any harness that reads `.agents/skills`, or one listed in the harness table,
-  which links each skill where it reads. Agents need only a shell to use `--questions` and
+  which links each skill where it reads. Agents need only a shell to use `--describe` and
   `describe --json`.
 - **Windows:** skill links are symbolic links, so Windows needs `core.symlinks` (developer mode).
 - **Repository rules** (managed outside this repo): a code owner must approve every pull

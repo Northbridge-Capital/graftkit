@@ -50,9 +50,14 @@ def test_describe_json_lists_core_and_extension_commands(
     assert by_command["graftkit describe"]["origin"] == "core"
     hello = by_command["graftkit hello"]
     assert hello["origin"] == "fake"
-    assert hello["interview"]["command"] == "graftkit hello --yes"
-    assert hello["interview"]["questions"][0]["key"] == "name"
-    assert by_command["graftkit doctor"]["interview"] is None
+    assert hello["asks_questions"] is True
+    assert hello["describe"]["command"] == "graftkit hello --yes"
+    assert hello["describe"]["questions"][0]["key"] == "name"
+    doctor = by_command["graftkit doctor"]
+    assert doctor["asks_questions"] is False
+    assert doctor["describe"]["examples"] == [
+        {"command": "graftkit doctor", "says": "Check uv, git, gh, the settings and this root."}
+    ]
 
 
 def test_describe_json_outside_a_root() -> None:

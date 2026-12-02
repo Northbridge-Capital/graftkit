@@ -5,7 +5,7 @@ Declarations and rendering only; ``workflows.extension`` does the work.
 
 from __future__ import annotations
 
-from cli_interview_kit import CliError, Command, Interview, Invocation, Question
+from cli_interview_kit import CliError, Command, Example, Interview, Invocation, Question
 
 from graftkit._core.agent import RUN
 from graftkit._core.conformance import check_extension
@@ -30,6 +30,12 @@ def command(context: Context) -> Command:
                 name="new",
                 annotations=RUN,
                 help="Scaffold an extension with one example command and its tests.",
+                examples=(
+                    Example(
+                        argv=("--yes", "--name", "billing-tools", "--package", "billing_tools"),
+                        says="Scaffold the extension billing-tools in the package billing_tools.",
+                    ),
+                ),
                 interview=Interview(
                     questions=(
                         Question(
@@ -58,6 +64,7 @@ def command(context: Context) -> Command:
                 name="check",
                 annotations=RUN,
                 help="Check this root's extension against the command standard.",
+                examples=(Example(argv=(), says="Check every command of this root's extension."),),
                 run=lambda i: _check(context, i),
             ),
         ),

@@ -118,7 +118,7 @@ def test_unset_removes_a_value_from_one_layer(
 
 
 def test_every_setting_is_asked_from_its_field() -> None:
-    document = json.loads(run(None, "config", "--questions").out)
+    document = json.loads(run(None, "config", "--describe").out)
     questions = {question["key"]: question for question in document["questions"]}
     assert list(questions) == ["in_root", *Settings.model_fields]
     for name, field in Settings.model_fields.items():

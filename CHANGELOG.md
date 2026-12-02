@@ -7,6 +7,23 @@ version).
 
 ## [Unreleased]
 
+### Added
+
+- Every core command declares examples, shown in `--help` and `--describe`; cli-interview-kit
+  checks each one against the command's flags, so they cannot go stale.
+
+### Changed
+
+- **Breaking:** requires cli-interview-kit 0.4: `--questions` is now `--describe`, on every
+  command, and prints the command's examples, options and questions. An extension's commands
+  may declare `examples` too.
+- **Breaking:** `describe --json` is format version 2: each command has `asks_questions` and
+  `describe` (what its `--describe` prints) in place of `options` and `interview`.
+- The generated `graftkit` skill tells agents to run `<command> --describe` before a command
+  they have not run, instead of pointing them to the whole `describe --json`.
+- `org clone` and `org sync` refuse a folder in a repository before showing any progress, and
+  name a folder that is a repository itself as one.
+
 ## [0.3.0] - 2026-12-02
 
 ### Added

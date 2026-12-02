@@ -87,8 +87,8 @@ def _published_root(github: FakeGitHub) -> str:
         origin="tools",
         help="Deploy the bundle.",
         agent="hand-off",
-        options=(),
-        interview=None,
+        asks_questions=False,
+        describe={},
     )
     skill = generated_skill(Description(root=None, extension=None, problems=(), commands=(deploy,)))
     return github.publish(
@@ -327,4 +327,20 @@ def test_clone_and_sync_refuse_a_folder_inside_a_repository(
     err = " ".join(result.err.split())
     assert f"is inside {repository.resolve()}, a repository, so the clones would nest" in err
     assert "--into ~/code/acme" in err
+    # Refused before the progress line starts.
+    assert "Cloning" not in err
+    assert "Syncing" not in err
     assert not clones.git.clones
+
+
+@pytest.mark.parametrize("command", ["clone", "sync"])
+def test_a_repository_itself_is_named_as_one(
+    github: FakeGitHub, tmp_path: Path, command: str
+) -> None:
+    repository = tmp_path / "repository"
+    (repository / ".git").mkdir(parents=True)
+    clones = Clones(tmp_path, github)
+    result = run(None, "org", command, "--into", str(repository), github=github, git=clones.git)
+    assert result.code == 1
+    err = " ".join(result.err.split())
+    assert f"{repository.resolve()} is a repository, so the clones would nest in it." in err

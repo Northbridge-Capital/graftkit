@@ -5,7 +5,7 @@ Declarations and rendering only; ``workflows.describe`` does the work.
 
 from __future__ import annotations
 
-from cli_interview_kit import Command, Invocation
+from cli_interview_kit import Command, Example, Invocation
 from rich.table import Table
 
 from graftkit._core.agent import RUN
@@ -32,6 +32,9 @@ def command(context: Context, catalog: Catalog) -> Command:
         name="describe",
         annotations=RUN,
         help="List every command available in this root.",
-        options=(json_option("every command, with its options and questions,"),),
+        examples=(
+            Example(argv=("--json",), says="Print every command, with what --describe prints."),
+        ),
+        options=(json_option("every command, with its options, examples and questions,"),),
         run=run,
     )

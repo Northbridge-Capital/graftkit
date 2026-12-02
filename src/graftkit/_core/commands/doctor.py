@@ -5,7 +5,7 @@ Declarations and rendering only; ``workflows.doctor`` does the work.
 
 from __future__ import annotations
 
-from cli_interview_kit import CliError, Command, Invocation
+from cli_interview_kit import CliError, Command, Example, Invocation
 from rich.table import Table
 
 from graftkit._core.agent import RUN
@@ -35,6 +35,7 @@ def command(context: Context) -> Command:
     return Command(
         name="doctor",
         help="Check the tools this CLI needs and this root.",
+        examples=(Example(argv=(), says="Check uv, git, gh, the settings and this root."),),
         annotations=RUN,
         run=run,
     )

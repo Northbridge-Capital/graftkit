@@ -5,7 +5,15 @@ Declarations and rendering only; ``workflows.settings`` does the work.
 
 from __future__ import annotations
 
-from cli_interview_kit import Command, DefaultSource, Interview, Invocation, Option, Question
+from cli_interview_kit import (
+    Command,
+    DefaultSource,
+    Example,
+    Interview,
+    Invocation,
+    Option,
+    Question,
+)
 from rich.table import Table
 
 from graftkit._core.agent import RUN
@@ -65,6 +73,12 @@ def command(context: Context) -> Command:
         name="config",
         annotations=RUN,
         help="Ask for every setting; write your user config, or this root's with --in-root.",
+        examples=(
+            Example(
+                argv=("--yes", "--organisation", "acme"),
+                says="Set your organisation in your user config; keep the other settings.",
+            ),
+        ),
         interview=Interview(
             questions=(
                 Question(
@@ -86,6 +100,9 @@ def command(context: Context) -> Command:
                 name="show",
                 annotations=RUN,
                 help="Show every setting, its value, and the layer it comes from.",
+                examples=(
+                    Example(argv=("--json",), says="Print every setting and its layer as JSON."),
+                ),
                 options=(json_option("the settings"),),
                 run=show_all,
             ),
@@ -93,6 +110,13 @@ def command(context: Context) -> Command:
                 name="unset",
                 annotations=RUN,
                 help="Remove a setting from your user config, or this root's with --in-root.",
+                examples=(
+                    Example(argv=("git_email",), says="Remove git_email from your user config."),
+                    Example(
+                        argv=("content_repository", "--in-root"),
+                        says="Remove content_repository from this root's [settings].",
+                    ),
+                ),
                 options=(
                     Option(
                         dest="name",
