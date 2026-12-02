@@ -37,7 +37,7 @@ from graftkit._core.launcher import DELEGATED_ENV, run_here
 from graftkit._core.models import FrozenModel
 from graftkit._core.readme import README_FILE
 from graftkit._core.root import ROOT_ENV, Repo
-from graftkit._core.settings import CONFIG_ENV, Settings
+from graftkit._core.settings import SETTINGS_ENV, Settings
 from graftkit._core.skills.generate import GENERATED_SKILL_FILE
 
 if TYPE_CHECKING:
@@ -68,7 +68,7 @@ def isolate(monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:
     """
     monkeypatch.delenv(ROOT_ENV, raising=False)
     monkeypatch.delenv(DELEGATED_ENV, raising=False)
-    monkeypatch.setenv(CONFIG_ENV, str(folder / "no-user-config.toml"))
+    monkeypatch.setenv(SETTINGS_ENV, str(folder / "no-user-config.toml"))
     monkeypatch.setenv(CACHE_ENV, str(folder / "cache"))
     for name in Settings.model_fields:
         monkeypatch.delenv(env_var(name), raising=False)

@@ -24,9 +24,10 @@ version).
   why it skipped the others.
 - The generated `graftkit` skill points agents to `graftkit org map --json`, then
   `graftkit org search`, for anything beyond the repository.
-- `graftkit config`: asks for every setting and writes your user config (or, with `--root`, the
-  root's `[settings]`), keeping comments; `graftkit config show` lists each setting, its value and
-  the layer it comes from (`--json` for agents); `graftkit config unset NAME [--root]` removes one.
+- `graftkit config`: asks for every setting and writes your user config (or, with `--in-root`,
+  the root's `[settings]`), keeping comments; `graftkit config show` lists each setting, its value
+  and the layer it comes from (`--json` for agents); `graftkit config unset NAME [--in-root]`
+  removes one.
 - `FakeGitHub.add_repository`, `FakeGitHub.organisation_repositories` and
   `FakeGitHub.search_code`, so extensions can test against an organisation in memory; a
   repository's files are those of the commit last published to it.

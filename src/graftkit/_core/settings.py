@@ -19,7 +19,8 @@ from graftkit._core.models import FrozenModel
 from graftkit._core.patterns import EMAIL, ORGANISATION, REPOSITORY
 from graftkit._core.tomlfile import read_toml
 
-CONFIG_ENV = env_var("CONFIG")
+# The user settings file; the variable keeps its released name, ``GRAFTKIT_CONFIG``.
+SETTINGS_ENV = env_var("CONFIG")
 
 Layer = Literal["default", "user", "root", "environment"]
 """Where a setting's value comes from, each layer overriding the one before."""
@@ -66,9 +67,9 @@ class Settings(FrozenModel):
         return value
 
 
-def user_config_path() -> Path:
-    """Return where the user's config file is read from."""
-    if explicit := os.environ.get(CONFIG_ENV):
+def user_settings_path() -> Path:
+    """Return where the user's settings file is read from."""
+    if explicit := os.environ.get(SETTINGS_ENV):
         return Path(explicit)
     return user_folder("config") / "config.toml"
 
@@ -79,7 +80,7 @@ def layer_location(layer: Layer, name: str) -> str:
         case "default":
             return "the default"
         case "user":
-            return str(user_config_path())
+            return str(user_settings_path())
         case "root":
             return f"[settings] in {CONFIG_FILE}"
         case "environment":
@@ -89,7 +90,7 @@ def layer_location(layer: Layer, name: str) -> str:
 def layer_file(layer: FileLayer, root: Path | None) -> tuple[Path, str | None]:
     """Return a layer's file and the table in it that holds the settings, None for the top."""
     if layer == "user":
-        return user_config_path(), None
+        return user_settings_path(), None
     if root is None:
         raise CliError(f"Only a root has [settings]; run this inside one, by its {CONFIG_FILE}.")
     return root / CONFIG_FILE, "settings"
