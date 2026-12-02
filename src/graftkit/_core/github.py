@@ -21,6 +21,8 @@ from pydantic import ConfigDict, Field, ValidationError
 from graftkit._core.errors import one_line
 from graftkit._core.identity import env_var, user_folder
 from graftkit._core.models import FrozenModel
+from graftkit._core.readme import README_FILE
+from graftkit._core.skills.generate import GENERATED_SKILL_FILE
 
 GH_INSTALL = "Install the GitHub CLI (https://cli.github.com) and run `gh auth login`."
 _TIMEOUT_SECONDS = 300  # a release tarball can be large
@@ -38,27 +40,31 @@ _HINTS = {
 Permission = Literal["ADMIN", "MAINTAIN", "WRITE", "TRIAGE", "READ"]
 """A person's access to a repository, as GitHub reports it."""
 
-# GraphQL renames GitHub's fields to the models' names, and pages through 100 at a time.
-_REPOSITORIES_QUERY = """
-query($organisation: String!, $cursor: String) {
-  organization(login: $organisation) {
-    repositories(first: 100, after: $cursor, orderBy: {field: NAME, direction: ASC}) {
-      page: pageInfo { more: hasNextPage, cursor: endCursor }
-      nodes {
+# Aliases give GitHub's fields the models' names; ``HEAD:path`` is null for a missing file.
+_REPOSITORIES_QUERY = f"""
+query($organisation: String!, $cursor: String) {{
+  organization(login: $organisation) {{
+    repositories(first: 100, after: $cursor, orderBy: {{field: NAME, direction: ASC}}) {{
+      page: pageInfo {{ more: hasNextPage, cursor: endCursor }}
+      nodes {{
         name
         description
         archived: isArchived
         permission: viewerPermission
-        topics: repositoryTopics(first: 20) { nodes { topic { name } } }
-        head: defaultBranchRef { target { commit: oid } }
-      }
-    }
-  }
-}
+        topics: repositoryTopics(first: 20) {{ nodes {{ topic {{ name }} }} }}
+        head: defaultBranchRef {{ target {{ commit: oid }} }}
+        readme: object(expression: "HEAD:{README_FILE}") {{ ...text }}
+        skill: object(expression: "HEAD:{GENERATED_SKILL_FILE}") {{ ...text }}
+      }}
+    }}
+  }}
+}}
+
+fragment text on Blob {{ text, truncated: isTruncated }}
 """
 
 
-class RepositorySnapshot(FrozenModel):
+class Repository(FrozenModel):
     """One repository of an organisation, as the person asking can see it."""
 
     name: str = Field(description="The repository's name, without the organisation.")
@@ -71,6 +77,13 @@ class RepositorySnapshot(FrozenModel):
     commit: str | None = Field(
         description="Its default branch's head, or None for an empty repository."
     )
+
+
+class RepositorySnapshot(Repository):
+    """A repository with the files graftkit reads from it at its head."""
+
+    readme: str | None = Field(description="Its README at the head, if it has one.")
+    skill: str | None = Field(description="Its generated graftkit skill at the head, if any.")
 
 
 # Runtime-checkable because ``Context`` holds one: pydantic validates the field with isinstance.
@@ -234,6 +247,13 @@ class _Topics(FrozenModel):
     nodes: tuple[_TopicNode, ...] = Field(description="The topic entries.")
 
 
+class _Blob(FrozenModel):
+    """A file's text at the head."""
+
+    text: str | None = Field(default=None, description="The text, None for a binary file.")
+    truncated: bool = Field(default=False, description="Whether GitHub cut the text short.")
+
+
 class _Target(FrozenModel):
     """The commit a branch points to."""
 
@@ -255,6 +275,9 @@ class _Node(FrozenModel):
     permission: Permission | None = Field(description="The caller's access.")
     topics: _Topics = Field(description="Its topics.")
     head: _Head | None = Field(description="Its default branch, None when empty.")
+    # A folder at the path matches no fragment and comes back as ``{}``: no text.
+    readme: _Blob | None = Field(description="Its README, if any.")
+    skill: _Blob | None = Field(description="Its generated skill, if any.")
 
     def snapshot(self) -> RepositorySnapshot:
         """Return the repository as the rest of graftkit sees it."""
@@ -265,7 +288,15 @@ class _Node(FrozenModel):
             permission=self.permission,
             archived=self.archived,
             commit=self.head.target.commit if self.head else None,
+            readme=self._text(self.readme, README_FILE),
+            skill=self._text(self.skill, GENERATED_SKILL_FILE),
         )
+
+    def _text(self, blob: _Blob | None, path: str) -> str | None:
+        """Return a file's text, failing loudly rather than pass on part of it."""
+        if blob is not None and blob.truncated:
+            raise CliError(f"GitHub cut {self.name}'s {path} short; it is too large to read.")
+        return blob.text if blob is not None else None
 
 
 class _PageInfo(FrozenModel):

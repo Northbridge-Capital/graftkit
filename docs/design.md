@@ -31,6 +31,7 @@ workflows/     what the commands do: take values, return reports, never print
 conformance    the command standard, for the core and every extension
 agent          the agent policy annotation
 github         GitHub through gh: releases, archives, an organisation's repositories
+readme         the README's For agents section, which the map shows
 extension      loading extensions from entry points; Extension.from_package
 config, settings, root, identity, patterns, models
                graftkit.toml, the settings layers, the root, the names, the formats
@@ -41,7 +42,7 @@ skills/        the skills engine
   lock           graftkit.lock
   links          one link per skill for each harness that needs it
   spec           the Agent Skills specification
-  generate       the generated graftkit skill
+  generate       the generated graftkit skill, and reading its command table back
   publish        pull requests through git and gh
 testing/       public test helpers and the pytest plugin
 ```
@@ -68,6 +69,13 @@ testing/       public test helpers and the pytest plugin
   see only what that login can read, and report the person's access to each repository.
   Permissions stay where they are managed (for Northbridge, Terraform); graftkit keeps no
   permission model of its own.
+- **The map is built per person, on demand, from what repositories already hold:** GitHub's
+  metadata, the README's `## For agents` section, and the commands table of the generated
+  skill, read back by the module that writes it. Nothing is published centrally, because a
+  shared map would show every repository to everyone.
+- **The generated skill always points to `org map`,** whether or not `organisation` is set
+  where `sync` runs: the skill must be the same on every machine and in CI, so it cannot depend
+  on a person's user config.
 - **GitHub only through the GitHub CLI.** graftkit never handles a token; authentication is
   whatever `gh auth login` (or `GH_TOKEN` in CI) set up.
 - **Each repository carries its own small CI workflow** (`graftkit init`). All logic lives in
@@ -87,6 +95,9 @@ testing/       public test helpers and the pytest plugin
   every source rather than only the changed one. A root pins a few vendors, and archives are
   cached by commit, so both are fast; parallel downloads or incremental resolution would earn
   their complexity only for a root with many vendors where `sync` is measurably slow.
+- **`org map` has no cache.** One GraphQL query per 100 repositories returns the metadata and
+  both files at each head, which is a few seconds at an organisation's size. A cache keyed by
+  each repository's head is the next step if the map is measurably slow.
 - **Python extensions only.** The extension mechanism is Python entry points; another
   language's commands can be wrapped by a Python command.
 

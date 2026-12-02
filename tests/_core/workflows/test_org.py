@@ -6,7 +6,11 @@ import json
 
 import pytest
 
+from graftkit._core.skills.generate import generated_skill
+from graftkit._core.workflows.describe import CommandEntry, Description
 from graftkit.testing import FakeGitHub, run
+
+SECTION = "- **Provides:** shared tools.\n- **Concepts:** bundles.\n- **Entry points:** `cli.py`."
 
 
 @pytest.fixture
@@ -61,3 +65,55 @@ def test_an_invalid_organisation_setting_is_refused(monkeypatch: pytest.MonkeyPa
     result = run(None, "org", "repos", github=FakeGitHub())
     assert result.code != 0
     assert "organisation" in result.err
+
+
+def _published_root(github: FakeGitHub) -> str:
+    deploy = CommandEntry(
+        command="graftkit deploy",
+        origin="tools",
+        help="Deploy the bundle.",
+        agent="hand-off",
+        options=(),
+        interview=None,
+    )
+    skill = generated_skill(Description(root=None, extension=None, problems=(), commands=(deploy,)))
+    return github.publish(
+        "acme/tools",
+        "v1",
+        {
+            "README.md": f"# tools\n\n## For agents\n\n{SECTION}\n\n## Install\n".encode(),
+            ".agents/skills/graftkit/SKILL.md": skill["SKILL.md"],
+        },
+    )
+
+
+def test_map_reads_each_repository_s_readme_and_generated_skill(github: FakeGitHub) -> None:
+    github.add_repository("acme", "site", permission="READ")
+    published = _published_root(github)
+    result = run(None, "org", "map", "--json", github=github)
+    assert result.code == 0, result.err
+    document = json.loads(result.out)
+    assert document["organisation"] == "acme"
+    assert [entry["name"] for entry in document["repositories"]] == ["site", "tools"]
+    site, tools = document["repositories"]
+    assert (site["commit"], site["for_agents"], site["commands"]) == (None, None, [])
+    assert tools["commit"] == published
+    assert tools["for_agents"] == SECTION
+    assert tools["commands"] == [
+        {
+            "command": "graftkit deploy",
+            "help": "Deploy the bundle.",
+            "agent": "hand-off",
+            "asks_questions": False,
+        }
+    ]
+
+
+def test_map_for_people(github: FakeGitHub) -> None:
+    _ = _published_root(github)
+    result = run(None, "org", "map", github=github)
+    assert result.code == 0, result.err
+    assert "tools  WRITE  Shared tools." in result.out
+    assert "- **Provides:** shared tools." in result.out
+    assert "Commands: graftkit deploy" in result.out
+    assert "old" not in result.out
