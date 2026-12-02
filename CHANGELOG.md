@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
 ### Added
 
 - `graftkit org repos`: the repositories of your GitHub organisation that your `gh` login can
@@ -61,6 +63,8 @@ version).
   naming the setting, its value and where it is set, instead of a warning on every command and
   then "not set"; `graftkit doctor` checks them. Every TOML file that does not read says so
   the same way, with its path.
+- Requires cli-interview-kit 0.3.1: on Windows, a run without a console (CI, an agent) no
+  longer tries to prompt and crash.
 
 ## [0.2.0] - 2026-12-01
 

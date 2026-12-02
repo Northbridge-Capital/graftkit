@@ -314,7 +314,7 @@ wheels = [
 
 [[package]]
 name = "cli-interview-kit"
-version = "0.3.0"
+version = "0.3.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "prompt-toolkit" },
@@ -322,9 +322,9 @@ dependencies = [
     { name = "questionary" },
     { name = "rich" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f3/f8/bcc2ef8b790a33c59a4abbb4117149960d314edf09b2abddd912818c0591/cli_interview_kit-0.3.0.tar.gz", hash = "sha256:b8afd68cf3465fc5159167cf52802ef054d741e9637dad3bf6d59d3969f5b033", size = 85560, upload-time = "2026-12-01T13:41:21.743Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8b/48/a8ad1729ede67ad97bf2df5953289677d4314c45c07e589f373d5a501692/cli_interview_kit-0.3.1.tar.gz", hash = "sha256:c60e2ea6aaace63b85297bfffb60cb9b6f05d14c1aa692589f6414f59d7f84f4", size = 87226, upload-time = "2026-12-02T16:48:51.273Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/27/a6/886ee8b098e3375789673aac2ac4f4f831794e87b74c134ff49ea1db7039/cli_interview_kit-0.3.0-py3-none-any.whl", hash = "sha256:64dacdb7b6fd8cddd94734858a3d24d34c60f6dd12943be495012b688c41210a", size = 32804, upload-time = "2026-12-01T13:41:20.668Z" },
+    { url = "https://files.pythonhosted.org/packages/14/88/f8171afcacee586dc283cc08da4045ec56b886f96c619465dc40ef9259af/cli_interview_kit-0.3.1-py3-none-any.whl", hash = "sha256:789e3bd3bd579f93b621c16cc20c71cba17c4dd3d4100acd5544b5c2e4964512", size = 33181, upload-time = "2026-12-02T16:48:50.052Z" },
 ]
 
 [[package]]
@@ -509,7 +509,7 @@ wheels = [
 
 [[package]]
 name = "graftkit"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "cli-interview-kit" },
@@ -542,7 +542,7 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cli-interview-kit", specifier = ">=0.3,<0.4" },
+    { name = "cli-interview-kit", specifier = ">=0.3.1,<0.4" },
     { name = "packaging", specifier = ">=23.0" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "pyyaml", specifier = ">=6.0" },
