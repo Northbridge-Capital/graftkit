@@ -11,8 +11,14 @@ version).
 
 - `graftkit org repos`: the repositories of your GitHub organisation that your `gh` login can
   see, with your access to each (`--json` for agents), and the `organisation` setting.
+- `graftkit org map`: what each repository of the organisation offers others (its README's
+  `## For agents` section) and its commands (from its generated skill), for people and, with
+  `--json`, for agents.
+- The generated `graftkit` skill points agents to `graftkit org map --json` for anything beyond
+  the repository.
 - `FakeGitHub.add_repository` and `FakeGitHub.organisation_repositories`, so extensions can test
-  against an organisation in memory.
+  against an organisation in memory; a repository's README and generated skill are those of the
+  commit last published to it.
 
 ### Changed
 

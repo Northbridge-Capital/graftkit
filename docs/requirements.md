@@ -52,6 +52,7 @@ and the repository's own. People, CI and AI agents use the same commands.
 | ID | Requirement | Verified by |
 |---|---|---|
 | F16 | `org repos` lists the organisation's repositories the person's `gh` login can see, with their access, from GitHub's own permissions; graftkit keeps no permission model. An answer GitHub gives that graftkit does not understand fails loudly. | `test_repos_lists_what_the_person_can_see`, `test_organisation_repositories_page_through_graphql`, `test_an_unexpected_organisation_answer_fails_loudly` |
+| F17 | `org map` shows each visible repository that is not archived, with its README's `## For agents` section and the commands its generated skill lists, read at the head of its default branch; a file GitHub returns only in part fails loudly. The generated skill points agents to `org map --json`. | `test_map_reads_each_repository_s_readme_and_generated_skill`, `test_the_command_table_reads_back_exactly`, `test_for_agents_ignores_a_heading_inside_a_code_block`, `test_a_file_github_cut_short_fails_loudly`, `test_the_generated_skill_matches_the_snapshot` |
 
 ## Non-functional requirements
 

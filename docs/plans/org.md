@@ -59,16 +59,12 @@ write only what has no other source:
 | `commit` | the default branch's head |
 | `for_agents` | the README's `## For agents` section, verbatim (below) |
 | `commands` | the generated `graftkit` skill's command table, if the repository is a root |
+| `archived` | always false: the map leaves archived repositories out |
 
 ```python
-class RepositoryEntry(FrozenModel):
-    name: str = Field(description="The repository, without the organisation.")
-    description: str = Field(description="GitHub's description of it.")
-    topics: tuple[str, ...] = Field(description="Its GitHub topics.")
-    permission: Permission = Field(description="The person's access to it.")
-    commit: str = Field(description="The default branch's head the entry was read at.")
+class RepositoryEntry(Repository):  # name, description, topics, permission, archived, commit
     for_agents: str | None = Field(description="The README's For agents section, if any.")
-    commands: tuple[CommandEntry, ...] = Field(description="Its graftkit commands, if a root.")
+    commands: tuple[SkillCommand, ...] = Field(description="Its graftkit commands, if a root.")
 
 
 class OrgMap(FrozenModel):
@@ -76,8 +72,16 @@ class OrgMap(FrozenModel):
     repositories: tuple[RepositoryEntry, ...] = Field(description="Visible repositories.")
 ```
 
-`Permission` is a `Literal` alias declared once. `CommandEntry` is the existing model from
-`workflows/describe.py`, read back from the generated skill, so the command list has one source.
+`Permission` is a `Literal` alias declared once. `Repository` is the metadata model `org repos`
+already lists, so the entry derives its fields from it. `SkillCommand` is one row of the generated
+skill's command table (`command`, `help`, `agent`, `asks_questions`); `skills/generate.py` writes
+the row and reads it back, so the format has one owner and a round-trip test.
+
+*Changed while building (pull request 2):* the plan named `describe`'s `CommandEntry` here, but
+the skill's table holds only those four facts, not `CommandEntry`'s origin, options and
+interview, so reading it back into that model would have had to invent them. `permission` and
+`commit` stay optional as in `Repository`: GitHub may not say, and an empty repository has no
+head.
 
 ### The `## For agents` README section
 
@@ -99,7 +103,13 @@ fails (decision 1).
 
 A new `Fetcher` method returns everything the map needs in one paginated query, via
 `gh api graphql`: each repository's metadata, `viewerPermission`, default-branch head, and the
-text of `README.md`, `graftkit.toml` and `.agents/skills/graftkit/SKILL.md` at that head.
+text of `README.md` and `.agents/skills/graftkit/SKILL.md` at that head.
+
+*Changed while building (pull request 2):* `graftkit.toml` is not read, because nothing in the
+map comes from it; the generated skill alone shows that a repository is a root. The files are
+read with `object(expression: "HEAD:<path>")`, which is null for a missing file, because
+`Commit.file(path:)` makes a missing file a GraphQL error (checked against the real API). A
+file GitHub returns only in part fails loudly.
 
 ```python
 class Fetcher(Protocol):
@@ -139,9 +149,13 @@ people the user config is the place.
 
 ## Agents
 
-When `organisation` is set, the generated `graftkit` skill gains one line: for anything about
-another repository, run `graftkit org map --json`, then `graftkit org search`. Agents load the map
-only when a task reaches beyond the repository.
+The generated `graftkit` skill gains one short section: for anything about another repository,
+run `graftkit org map --json`, then `graftkit org search` (added with that command). Agents load
+the map only when a task reaches beyond the repository.
+
+*Changed while building (pull request 2):* the section is always there, not only when
+`organisation` is set. The setting usually lives in a person's user config, so a skill that
+depended on it would differ between their machine and CI, and `skills sync --check` would fail.
 
 ## Code requirements
 

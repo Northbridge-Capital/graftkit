@@ -162,7 +162,13 @@ def test_select_files() -> None:
     }
 
 
-def _node(name: str, *, permission: str | None = "READ", head: str | None = SHA) -> dict[str, Any]:
+def _node(
+    name: str,
+    *,
+    permission: str | None = "READ",
+    head: str | None = SHA,
+    readme: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     return {
         "name": name,
         "description": None if name == "b" else f"About {name}.",
@@ -170,6 +176,8 @@ def _node(name: str, *, permission: str | None = "READ", head: str | None = SHA)
         "permission": permission,
         "topics": {"nodes": [{"topic": {"name": "cli"}}]},
         "head": {"target": {"commit": head}} if head else None,
+        "readme": readme,
+        "skill": None,
     }
 
 
@@ -198,8 +206,9 @@ def _graphql(
 def test_organisation_repositories_page_through_graphql(monkeypatch: pytest.MonkeyPatch) -> None:
     def answer(command: list[str]) -> bytes:
         if "cursor=next" in command:
-            return _page([_node("c", permission=None, head=None)], None)
-        return _page([_node("a", permission="ADMIN"), _node("b")], "next")
+            return _page([_node("c", permission=None, head=None, readme={})], None)
+        readme = {"text": "# a", "truncated": False}
+        return _page([_node("a", permission="ADMIN", readme=readme), _node("b")], "next")
 
     calls = _graphql(monkeypatch, answer)
     found = GitHubCLI().organisation_repositories("acme")
@@ -211,6 +220,7 @@ def test_organisation_repositories_page_through_graphql(monkeypatch: pytest.Monk
     assert found[0].description == "About a."
     assert found[1].description == ""
     assert found[0].topics == ("cli",)
+    assert [(r.readme, r.skill) for r in found] == [("# a", None), (None, None), (None, None)]
     assert [call[2] for call in calls] == ["graphql", "graphql"]
     assert "organisation=acme" in calls[0]
     assert not any(arg.startswith("cursor=") for arg in calls[0])
@@ -233,4 +243,11 @@ def test_an_unexpected_organisation_answer_fails_loudly(
 ) -> None:
     _ = _graphql(monkeypatch, lambda command: raw)
     with pytest.raises(CliError, match=message):
+        _ = GitHubCLI().organisation_repositories("acme")
+
+
+def test_a_file_github_cut_short_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
+    readme = {"text": "# a, in part", "truncated": True}
+    _ = _graphql(monkeypatch, lambda command: _page([_node("a", readme=readme)], None))
+    with pytest.raises(CliError, match=r"GitHub cut a's README\.md short"):
         _ = GitHubCLI().organisation_repositories("acme")

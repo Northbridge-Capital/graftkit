@@ -30,8 +30,10 @@ from graftkit._core.github import (
 from graftkit._core.identity import CONFIG_FILE, env_var
 from graftkit._core.launcher import DELEGATED_ENV, run_here
 from graftkit._core.models import FrozenModel
+from graftkit._core.readme import README_FILE
 from graftkit._core.root import ROOT_ENV, Repo
 from graftkit._core.settings import CONFIG_ENV, Settings
+from graftkit._core.skills.generate import GENERATED_SKILL_FILE
 from graftkit._core.skills.publish import Publisher
 
 if TYPE_CHECKING:
@@ -213,6 +215,9 @@ class FakeGitHub:
     ) -> None:
         """Add a repository to an organisation; its head is the commit last published to it.
 
+        Its README and generated skill, as ``organisation_repositories`` returns them, are the
+        ``README.md`` and ``.agents/skills/graftkit/SKILL.md`` files of that commit.
+
         Parameters
         ----------
         organisation
@@ -235,6 +240,8 @@ class FakeGitHub:
             permission=permission,
             archived=archived,
             commit=None,
+            readme=None,
+            skill=None,
         )
 
     def latest_release(self, repository: str) -> str:
@@ -309,7 +316,7 @@ class FakeGitHub:
         return select_files(self.commits[commit], folders)
 
     def organisation_repositories(self, organisation: str) -> tuple[RepositorySnapshot, ...]:
-        """Return an organisation's repositories, by name, each at the commit last published.
+        """Return an organisation's repositories, by name, each with the files last published.
 
         Parameters
         ----------
@@ -330,10 +337,17 @@ class FakeGitHub:
         found: list[RepositorySnapshot] = []
         for name, snapshot in sorted(self.organisations[organisation].items()):
             repository = f"{organisation}/{name}"
-            head = (
-                self.tags[repository][self.latest[repository]]
-                if repository in self.latest
-                else None
+            if repository not in self.latest:
+                found.append(snapshot)
+                continue
+            head = self.tags[repository][self.latest[repository]]
+            files = self.commits[head]
+            readme, skill = (files.get(path) for path in (README_FILE, GENERATED_SKILL_FILE))
+            found.append(
+                snapshot.replaced(
+                    commit=head,
+                    readme=readme.decode() if readme is not None else None,
+                    skill=skill.decode() if skill is not None else None,
+                )
             )
-            found.append(snapshot.replaced(commit=head))
         return tuple(found)
