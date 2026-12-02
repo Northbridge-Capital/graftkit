@@ -7,7 +7,6 @@ the root's agent skills serve and which sources they come from.
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -25,6 +24,7 @@ from graftkit._core.models import FrozenModel
 from graftkit._core.patterns import NAME, QUALIFIED, TAG, VERSION
 from graftkit._core.settings import Settings
 from graftkit._core.skills.harness import HarnessName
+from graftkit._core.tomlfile import read_toml
 
 SHARED = "shared"
 """The source name of the content repository: shared skills, bundles and the allow-list."""
@@ -183,12 +183,7 @@ class Config(FrozenModel):
 def load_config(root: Path) -> Config:
     """Read and validate the configuration of a root."""
     path = root / identity.CONFIG_FILE
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except OSError as error:
-        raise CliError(f"Cannot read {path}: {error.strerror}.") from error
-    except tomllib.TOMLDecodeError as error:
-        raise CliError(f"{path} is not valid TOML: {error}.") from error
+    data = read_toml(path)
     try:
         return Config.model_validate(data)
     except ValidationError as error:

@@ -5,49 +5,57 @@ Declarations and rendering only; ``workflows.org`` does the work.
 
 from __future__ import annotations
 
-import json
 import re
-import sys
 from argparse import ArgumentTypeError
 from pathlib import Path
 
-from cli_interview_kit import Command, Invocation, Option
+from cli_interview_kit import CliError, Command, Invocation, Option
 from rich.table import Table
 from rich.text import Text
 
 from graftkit._core.agent import RUN
+from graftkit._core.commands._shared import json_option, print_json
 from graftkit._core.context import Context
-from graftkit._core.github import Repository
 from graftkit._core.identity import CLI_NAME
 from graftkit._core.patterns import REPOSITORY_NAME
-from graftkit._core.workflows.org import (
-    SEARCH_LIMIT,
-    clone,
-    org_map,
-    repositories,
-    search,
-    sync,
-)
+from graftkit._core.workflows.org import clone, org_map, repositories, search, sync
+
+SEARCH_LIMIT = 30
+"""How many files ``org search`` returns unless told otherwise; ``gh search code``'s default."""
 
 
 def command(context: Context) -> Command:
     """Return the ``org`` command group."""
 
+    def organisation() -> str:
+        """Return the organisation the commands work across."""
+        return context.settings.require("organisation")
+
+    def into(invocation: Invocation) -> Path:
+        """Return the folder that holds the clones."""
+        return Path(invocation.options["into"] or ".")
+
     def clone_all(invocation: Invocation) -> None:
-        """Clone what is missing, then say what was cloned and what was there already."""
-        into = Path(invocation.options["into"] or ".")
+        """Clone what is missing, then say what was cloned, what was there, and what failed."""
+        folder = into(invocation)
         with invocation.console.progress("Cloning") as step:
-            report = clone(context.settings, context.github, context.git, into, step)
+            report = clone(
+                context.settings, organisation(), context.github, context.git, folder, step
+            )
         for name in report.cloned:
             invocation.console.success(f"Cloned {name}")
         if report.present:
-            invocation.console.info(f"Already in {into}: {', '.join(report.present)}")
+            invocation.console.info(f"Already in {folder}: {', '.join(report.present)}")
+        if report.failed:
+            raise CliError(
+                f"Cloning {report.failed.name} failed, so the rest were not cloned: "
+                f"{report.failed.reason} Run it again to continue."
+            )
 
     def sync_all(invocation: Invocation) -> None:
         """Fast-forward the clones, then say what moved and what was left alone, and why."""
-        into = Path(invocation.options["into"] or ".")
         with invocation.console.progress("Syncing") as step:
-            report = sync(context.settings, context.github, context.git, into, step)
+            report = sync(organisation(), context.github, context.git, into(invocation), step)
         for name in report.updated:
             invocation.console.success(f"Updated {name}")
         if report.current:
@@ -61,11 +69,9 @@ def command(context: Context) -> Command:
 
     def repos(invocation: Invocation) -> None:
         """List the repositories as a table, or as JSON with ``--json``."""
-        found = repositories(context.settings, context.github)
+        found = repositories(organisation(), context.github)
         if invocation.options["json"]:
-            fields = set(Repository.model_fields)
-            document = [repository.model_dump(mode="json", include=fields) for repository in found]
-            _ = sys.stdout.write(json.dumps(document, indent=2) + "\n")
+            print_json([repository.model_dump(mode="json") for repository in found])
             return
         table = Table("Repository", "Access", "Archived", "Description")
         for repository in found:
@@ -79,13 +85,14 @@ def command(context: Context) -> Command:
 
     def show_map(invocation: Invocation) -> None:
         """Print each repository's entry, or the whole map as JSON with ``--json``."""
-        found = org_map(context.settings, context.github)
+        found = org_map(organisation(), context.github)
         if invocation.options["json"]:
-            _ = sys.stdout.write(found.model_dump_json(indent=2) + "\n")
+            print_json(found.model_dump(mode="json"))
             return
         for entry in found.repositories:
-            heading = Text(entry.name, style="bold")
-            heading.append(f"  {entry.permission or ''}  {entry.description}".rstrip())
+            repository = entry.repository
+            heading = Text(repository.name, style="bold")
+            heading.append(f"  {repository.permission or ''}  {repository.description}".rstrip())
             invocation.console.print(heading)
             if entry.for_agents:
                 invocation.console.print(Text(entry.for_agents))
@@ -97,12 +104,10 @@ def command(context: Context) -> Command:
     def show_search(invocation: Invocation) -> None:
         """Print each matching file and its passages, or JSON with ``--json``."""
         options = invocation.options
-        found = search(
-            context.settings, context.github, options["query"], options["repo"], options["limit"]
-        )
+        limit = options["limit"] or SEARCH_LIMIT
+        found = search(organisation(), context.github, options["query"], options["repo"], limit)
         if options["json"]:
-            document = [match.model_dump(mode="json") for match in found]
-            _ = sys.stdout.write(json.dumps(document, indent=2) + "\n")
+            print_json([match.model_dump(mode="json") for match in found])
             return
         if not found:
             invocation.console.info("No file matched.")
@@ -120,14 +125,14 @@ def command(context: Context) -> Command:
                 name="repos",
                 annotations=RUN,
                 help="List the organisation's repositories you can see, and your access.",
-                options=(_json("the repositories"),),
+                options=(json_option("the repositories"),),
                 run=repos,
             ),
             Command(
                 name="map",
                 annotations=RUN,
                 help="Show what each repository offers others, and its commands.",
-                options=(_json("the map"),),
+                options=(json_option("the map"),),
                 run=show_map,
             ),
             Command(
@@ -148,7 +153,7 @@ def command(context: Context) -> Command:
                         convert=_positive,
                         help=f"The most files to show; default {SEARCH_LIMIT}.",
                     ),
-                    _json("the matching files"),
+                    json_option("the matching files"),
                 ),
                 run=show_search,
             ),
@@ -173,11 +178,6 @@ def command(context: Context) -> Command:
 _INTO = Option(
     dest="into", metavar="DIR", help="The folder that holds the clones; default the current one."
 )
-
-
-def _json(what: str) -> Option:
-    """Return the ``--json`` switch that prints a result for agents."""
-    return Option(dest="json", kind="switch", help=f"Print {what} as JSON.")
 
 
 # argparse prints an ArgumentTypeError's message; for a ValueError it prints the function's name.

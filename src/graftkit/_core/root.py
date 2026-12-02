@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from functools import cached_property
 from pathlib import Path
 
 from cli_interview_kit import CliError
@@ -20,6 +21,11 @@ ROOT_ENV = env_var("ROOT")
 class Repo(FrozenModel):
     """The repository root a command runs in, as the core hands it to every command.
 
+    Attributes
+    ----------
+    settings
+        The settings in force, every layer merged; read on first use.
+
     Methods
     -------
     load
@@ -28,7 +34,12 @@ class Repo(FrozenModel):
 
     root: Path = Field(description="The absolute path of the folder holding ``graftkit.toml``.")
     config: Config = Field(description="The root's validated ``graftkit.toml``.")
-    settings: Settings = Field(description="The settings in force, every layer merged.")
+
+    # Read on first use, so an invalid setting fails only the commands that need settings.
+    @cached_property
+    def settings(self) -> Settings:
+        """The settings in force, every layer merged."""
+        return load_settings(self.root).settings
 
     @classmethod
     def load(cls, root: Path) -> Repo:
@@ -44,9 +55,7 @@ class Repo(FrozenModel):
         The repository.
         """
         root = root.resolve()
-        config = load_config(root)
-        settings = load_settings(config.settings.model_dump(exclude_unset=True)).settings
-        return cls(root=root, config=config, settings=settings)
+        return cls(root=root, config=load_config(root))
 
 
 def find_root(start: Path) -> Path | None:

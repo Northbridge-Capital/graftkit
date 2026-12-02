@@ -69,7 +69,7 @@ def test_config_refuses_a_value_the_setting_does_not_allow() -> None:
 def test_config_outside_a_root_cannot_write_one() -> None:
     result = run(None, "config", "--root", "--organisation", "acme")
     assert result.code == 1
-    assert "--root writes a root's [settings]" in result.err
+    assert "Only a root has [settings]" in result.err
 
 
 def test_config_says_when_a_later_layer_still_overrides(

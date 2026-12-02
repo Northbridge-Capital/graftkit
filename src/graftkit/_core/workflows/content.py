@@ -9,10 +9,9 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-import tomlkit
 from cli_interview_kit import CliError
 from pydantic import Field
-from tomlkit.items import Table
+from tomlkit import TOMLDocument
 
 from graftkit import __version__
 from graftkit._core.config import SHARED
@@ -36,11 +35,11 @@ from graftkit._core.skills.catalog import (
     vendor_skills,
 )
 from graftkit._core.skills.content import content_hash, read_folder, write_folder
-from graftkit._core.skills.edit import child_table, names, set_names
 from graftkit._core.skills.harness import CANONICAL_DIR
 from graftkit._core.skills.lock import load_lock
 from graftkit._core.skills.resolve import upstream_skills
 from graftkit._core.skills.spec import Finding, check_skill
+from graftkit._core.tomlfile import child_table, edit_toml, names, set_names
 
 WORKING_TREE = "(working tree)"
 """How a message names the content repository's uncommitted state."""
@@ -165,33 +164,37 @@ def _promote_vendor(vendor: str, name: str, bundle: str, github: Fetcher) -> Cal
 
     def change(clone: Path) -> None:
         """Pin the vendor if needed, add the skill to the bundle, and check the release."""
-        path = clone / VENDORS_FILE
-        document = tomlkit.parse(path.read_text(encoding="utf-8"))
-        vendors = child_table(document, "vendors")
-        if vendor not in vendors:
-            raise CliError(
-                f"`{vendor}` is not on the allow-list. Allow-listing a vendor is a security "
-                f"review: propose it in {VENDORS_FILE} first."
-            )
-        table: Table = child_table(vendors, vendor)
-        if "version" not in table:
-            table["version"] = github.latest_release(str(table["repository"]))
-            _ = path.write_text(tomlkit.dumps(document), encoding="utf-8")
+        edit_toml(clone / VENDORS_FILE, lambda document: _pin_vendor(document, vendor, github))
         _add_to_bundle(clone, bundle, f"{vendor}/{name}")
         _require_ready(review(clone, github))
 
     return change
 
 
+def _pin_vendor(document: TOMLDocument, vendor: str, github: Fetcher) -> None:
+    """Pin an allow-listed vendor to its latest release, unless it has a version already."""
+    vendors = child_table(document, "vendors")
+    if vendor not in vendors:
+        raise CliError(
+            f"`{vendor}` is not on the allow-list. Allow-listing a vendor is a security "
+            f"review: propose it in {VENDORS_FILE} first."
+        )
+    table = child_table(vendors, vendor)
+    if "version" not in table:
+        table["version"] = github.latest_release(str(table["repository"]))
+
+
 def _add_to_bundle(clone: Path, bundle: str, entry: str) -> None:
     """Add a skill to a bundle in bundles.toml, creating the bundle if needed."""
-    path = clone / BUNDLES_FILE
-    document = tomlkit.parse(path.read_text(encoding="utf-8") if path.is_file() else "")
-    table = child_table(child_table(document, "bundles", super_table=True), bundle)
-    if entry in names(table, "skills"):
-        raise CliError(f"The `{bundle}` bundle already has `{entry}`.")
-    set_names(table, "skills", [*names(table, "skills"), entry])
-    _ = path.write_text(tomlkit.dumps(document), encoding="utf-8")
+
+    def change(document: TOMLDocument) -> None:
+        """Append the entry to the bundle's skills."""
+        table = child_table(child_table(document, "bundles", super_table=True), bundle)
+        if entry in names(table, "skills"):
+            raise CliError(f"The `{bundle}` bundle already has `{entry}`.")
+        set_names(table, "skills", [*names(table, "skills"), entry])
+
+    edit_toml(clone / BUNDLES_FILE, change)
 
 
 def _require_ready(report: ReviewReport) -> None:

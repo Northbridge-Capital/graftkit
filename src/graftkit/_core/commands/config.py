@@ -5,74 +5,46 @@ Declarations and rendering only; ``workflows.settings`` does the work.
 
 from __future__ import annotations
 
-import json
-import sys
-
-from cli_interview_kit import (
-    Command,
-    DefaultSource,
-    Interview,
-    Invocation,
-    Option,
-    Question,
-    Validator,
-)
-from pydantic import ValidationError
+from cli_interview_kit import Command, DefaultSource, Interview, Invocation, Option, Question
 from rich.table import Table
 
 from graftkit._core.agent import RUN
+from graftkit._core.commands._shared import json_option, print_json, setting_question
 from graftkit._core.context import Context
-from graftkit._core.errors import one_line
-from graftkit._core.identity import CONFIG_FILE, env_var
-from graftkit._core.settings import Settings
-from graftkit._core.workflows.settings import layer_values, show, unset, write
+from graftkit._core.identity import CONFIG_FILE
+from graftkit._core.settings import FileLayer, Settings, layer_location
+from graftkit._core.workflows.settings import current, show, unset, write
 
 _ROOT = "root"
 """The question, and flag, that writes to the root's ``[settings]`` instead of the user config."""
 
 
-def setting_question(name: str, default: str | None = None) -> Question:
-    """Return the question that asks for a setting, from its field: help and validation."""
-    return Question(
-        key=name,
-        section="settings",
-        kind="text",
-        prompt=name.replace("_", " ").capitalize(),
-        help=(Settings.model_fields[name].description or "").replace("``", "`"),
-        default=default,
-        default_from=None if default is not None else name,
-        validator=_validator(name),
-    )
-
-
 def command(context: Context) -> Command:
     """Return the ``config`` command group."""
 
-    def current(name: str) -> DefaultSource:
+    def value_in_layer(name: str) -> DefaultSource:
         """Return a default source: the setting's value in the layer being written."""
-        return lambda answers, item: layer_values(
-            context.root, into_root=bool(answers.get(_ROOT))
-        ).get(name)
+        return lambda answers, item: current(context.root, _layer(answers.get(_ROOT))).get(name)
 
     def ask(invocation: Invocation) -> None:
         """Write the answers, then say what changed and what a later layer overrides."""
         answers = invocation.answers
         values = {name: value for name in Settings.model_fields if (value := answers.get(name))}
-        report = write(context.root, values, into_root=bool(answers[_ROOT]))
+        report = write(context.root, values, _layer(answers[_ROOT]))
         if not report.written:
             invocation.console.info("Nothing changed.")
             return
         invocation.console.success(f"Set {', '.join(report.written)} in {report.path}")
         for name, layer in report.overridden.items():
-            where = env_var(name) if layer == "environment" else f"[settings] in {CONFIG_FILE}"
-            invocation.console.warning(f"{name} is still overridden by {where}.")
+            invocation.console.warning(
+                f"{name} is still overridden by {layer_location(layer, name)}."
+            )
 
     def show_all(invocation: Invocation) -> None:
         """Print each setting, its value and its layer, or JSON with ``--json``."""
         found = show(context.root)
         if invocation.options["json"]:
-            document = [setting.model_dump(mode="json") for setting in found]
-            _ = sys.stdout.write(json.dumps(document, indent=2) + "\n")
+            print_json([setting.model_dump(mode="json") for setting in found])
             return
         table = Table("Setting", "Value", "From")
         for setting in found:
@@ -82,7 +54,7 @@ def command(context: Context) -> Command:
     def remove(invocation: Invocation) -> None:
         """Remove a setting from the user config, or from the root with ``--root``."""
         name = invocation.options["name"]
-        path = unset(context.root, name, into_root=invocation.options[_ROOT])
+        path = unset(context.root, name, _layer(invocation.options[_ROOT]))
         if path is None:
             invocation.console.info(f"{name} is not set there; nothing changed.")
         else:
@@ -106,7 +78,7 @@ def command(context: Context) -> Command:
                 ),
                 *(setting_question(name) for name in Settings.model_fields),
             ),
-            defaults={name: current(name) for name in Settings.model_fields},
+            defaults={name: value_in_layer(name) for name in Settings.model_fields},
         ),
         run=ask,
         subcommands=(
@@ -114,7 +86,7 @@ def command(context: Context) -> Command:
                 name="show",
                 annotations=RUN,
                 help="Show every setting, its value, and the layer it comes from.",
-                options=(Option(dest="json", kind="switch", help="Print the settings as JSON."),),
+                options=(json_option("the settings"),),
                 run=show_all,
             ),
             Command(
@@ -140,17 +112,6 @@ def command(context: Context) -> Command:
     )
 
 
-def _validator(name: str) -> Validator:
-    """Return a validator that checks an answer against the setting's field; blank is allowed."""
-
-    def valid_setting(value: str) -> str:
-        """Return the answer, stripped, or raise with what is wrong with it."""
-        answer = value.strip()
-        if answer:
-            try:
-                _ = Settings.model_validate({name: answer})
-            except ValidationError as error:
-                raise ValueError(one_line(error)) from error
-        return answer
-
-    return valid_setting
+def _layer(into_root: object) -> FileLayer:
+    """Return the layer the ``root`` answer or switch chooses."""
+    return "root" if into_root else "user"

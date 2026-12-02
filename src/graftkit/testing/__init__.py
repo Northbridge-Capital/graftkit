@@ -27,8 +27,10 @@ from graftkit._core.github import (
     CodeMatch,
     Fetcher,
     Permission,
+    Repository,
     RepositorySnapshot,
     select_files,
+    unseen_organisation,
 )
 from graftkit._core.identity import CONFIG_FILE, env_var
 from graftkit._core.launcher import DELEGATED_ENV, run_here
@@ -193,7 +195,7 @@ class FakeGitHub:
         self.tags: dict[str, dict[str, str]] = {}
         self.commits: dict[str, dict[str, bytes]] = {}
         self.latest: dict[str, str] = {}
-        self.organisations: dict[str, dict[str, RepositorySnapshot]] = {}
+        self.organisations: dict[str, dict[str, Repository]] = {}
 
     def publish(self, repository: str, tag: str, files: Mapping[str, bytes]) -> str:
         """Publish a release (or move a tag) and return its fake commit.
@@ -225,7 +227,7 @@ class FakeGitHub:
         *,
         description: str = "",
         topics: tuple[str, ...] = (),
-        permission: Permission = "READ",
+        permission: Permission | None = "READ",
         archived: bool = False,
         branch: str = "main",
     ) -> None:
@@ -246,13 +248,13 @@ class FakeGitHub:
         topics
             Its GitHub topics. Default: none.
         permission
-            The caller's access to it. Default: ``READ``.
+            The caller's access to it, None when GitHub does not say. Default: ``READ``.
         archived
             Whether it is archived. Default: no.
         branch
             Its default branch, once something is published. Default: ``main``.
         """
-        self.organisations.setdefault(organisation, {})[name] = RepositorySnapshot(
+        self.organisations.setdefault(organisation, {})[name] = Repository(
             name=name,
             description=description,
             topics=topics,
@@ -260,8 +262,6 @@ class FakeGitHub:
             archived=archived,
             branch=branch,
             commit=None,
-            readme=None,
-            skill=None,
         )
 
     def latest_release(self, repository: str) -> str:
@@ -357,19 +357,20 @@ class FakeGitHub:
             If no repository was added to it, as ``gh`` reports an unknown organisation.
         """
         if organisation not in self.organisations:
-            raise CliError(f"No organisation `{organisation}` is visible to your `gh` login.")
+            raise CliError(unseen_organisation(organisation))
         found: list[RepositorySnapshot] = []
-        for name, snapshot in sorted(self.organisations[organisation].items()):
-            repository = f"{organisation}/{name}"
-            if repository not in self.latest:
-                found.append(snapshot.replaced(branch=None))
+        for name, added in sorted(self.organisations[organisation].items()):
+            full = f"{organisation}/{name}"
+            if full not in self.latest:
+                empty = added.replaced(branch=None)
+                found.append(RepositorySnapshot(repository=empty, readme=None, skill=None))
                 continue
-            head = self.tags[repository][self.latest[repository]]
+            head = self.tags[full][self.latest[full]]
             published = self.commits[head] if files else {}
             readme, skill = (published.get(path) for path in (README_FILE, GENERATED_SKILL_FILE))
             found.append(
-                snapshot.replaced(
-                    commit=head,
+                RepositorySnapshot(
+                    repository=added.replaced(commit=head),
                     readme=readme.decode() if readme is not None else None,
                     skill=skill.decode() if skill is not None else None,
                 )
@@ -401,9 +402,10 @@ class FakeGitHub:
         """
         found: list[CodeMatch] = []
         for snapshot in self.organisation_repositories(organisation, files=False):
-            if repository not in (None, snapshot.name) or snapshot.commit is None:
+            seen = snapshot.repository
+            if repository not in (None, seen.name) or seen.commit is None:
                 continue
-            for path, data in sorted(self.commits[snapshot.commit].items()):
+            for path, data in sorted(self.commits[seen.commit].items()):
                 lines = [
                     line
                     for line in data.decode(errors="replace").splitlines()
@@ -412,10 +414,10 @@ class FakeGitHub:
                 if lines:
                     found.append(
                         CodeMatch(
-                            repository=snapshot.name,
+                            repository=seen.name,
                             path=path,
-                            url=f"https://github.com/{organisation}/{snapshot.name}/blob/"
-                            f"{snapshot.commit}/{path}",
+                            url=f"https://github.com/{organisation}/{seen.name}/blob/"
+                            f"{seen.commit}/{path}",
                             fragments=tuple(lines),
                         )
                     )

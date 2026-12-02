@@ -26,9 +26,6 @@ class Context(FrozenModel):
     repo: Repo | None = Field(default=None, description="The root, loaded, if it loads.")
     extension: Extension | None = Field(default=None, description="The root's extension.")
     commands: tuple[Command, ...] = Field(default=(), description="The extension's commands.")
-    settings: Settings = Field(
-        default_factory=Settings, description="The settings in force, with or without a root."
-    )
     github: Fetcher = Field(description="Read access to GitHub, `gh` unless replaced.")
     git: Git = Field(
         description="Changes checkouts and opens pull requests, `git` and `gh` unless replaced."
@@ -52,15 +49,12 @@ class Context(FrozenModel):
             git=git if git is not None else GitCLI(),
         )
         if root is None:
-            try:
-                return base.replaced(settings=load_settings().settings)
-            except CliError as error:
-                return base.replaced(problems=(str(error),))
+            return base
         try:
             repo = Repo.load(root)
         except CliError as error:
             return base.replaced(problems=(str(error),))
-        found = base.replaced(root=repo.root, repo=repo, settings=repo.settings)
+        found = base.replaced(root=repo.root, repo=repo)
         spec = repo.config.cli.extension
         try:
             if extension is None:
@@ -71,6 +65,12 @@ class Context(FrozenModel):
         except CliError as error:
             return found.replaced(problems=(str(error),))
         return found.replaced(extension=extension, commands=commands)
+
+    # Read when a command needs them, so an invalid setting fails that command, once.
+    @property
+    def settings(self) -> Settings:
+        """The settings in force: the root's, or every layer but a root's outside one."""
+        return self.repo.settings if self.repo is not None else load_settings().settings
 
     def require_repo(self) -> Repo:
         """Return the loaded root, or fail saying why there is none."""

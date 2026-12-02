@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 from typing import Literal, Protocol, runtime_checkable
 
 from cli_interview_kit import CliError
-from pydantic import ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from graftkit._core.errors import one_line
 from graftkit._core.identity import env_var, user_folder
@@ -74,9 +74,10 @@ class Repository(FrozenModel):
     )
 
 
-class RepositorySnapshot(Repository):
+class RepositorySnapshot(FrozenModel):
     """A repository with the files graftkit reads from it at its head."""
 
+    repository: Repository = Field(description="What GitHub says about it.")
     readme: str | None = Field(description="Its README at the head, if it has one and was read.")
     skill: str | None = Field(
         description="Its generated graftkit skill at the head, if it has one and was read."
@@ -202,7 +203,7 @@ class GitHubCLI:
             "--limit",
             str(limit),
             "--json",
-            "repository,path,url,textMatches",
+            json_fields(_Hit),
             "--",  # Everything after it is the query, even a word starting with a dash.
             query,
         )
@@ -227,6 +228,16 @@ class GitHubCLI:
         except OSError:
             pass  # A cache that cannot be written only costs a download next time.
         return archive
+
+
+def unseen_organisation(organisation: str) -> str:
+    """Return how a failure says the person's ``gh`` login cannot see an organisation."""
+    return f"No organisation `{organisation}` is visible to your `gh` login."
+
+
+def json_fields(model: type[BaseModel]) -> str:
+    """Return the ``--json`` fields ``gh`` must return for a model: its aliases, comma-separated."""
+    return ",".join(field.alias or name for name, field in model.model_fields.items())
 
 
 def default_cache_dir() -> Path:
@@ -320,13 +331,15 @@ class _Node(FrozenModel):
     def snapshot(self) -> RepositorySnapshot:
         """Return the repository as the rest of graftkit sees it."""
         return RepositorySnapshot(
-            name=self.name,
-            description=self.description or "",
-            topics=tuple(node.topic.name for node in self.topics.nodes),
-            permission=self.permission,
-            archived=self.archived,
-            branch=self.head.branch if self.head else None,
-            commit=self.head.target.commit if self.head else None,
+            repository=Repository(
+                name=self.name,
+                description=self.description or "",
+                topics=tuple(node.topic.name for node in self.topics.nodes),
+                permission=self.permission,
+                archived=self.archived,
+                branch=self.head.branch if self.head else None,
+                commit=self.head.target.commit if self.head else None,
+            ),
             readme=self._text(self.readme, README_FILE),
             skill=self._text(self.skill, GENERATED_SKILL_FILE),
         )
@@ -391,7 +404,7 @@ def _repositories_page(raw: bytes, organisation: str) -> _Repositories:
     if answer.errors:
         raise CliError("; ".join(error.message for error in answer.errors) + ".")
     if answer.data is None or answer.data.organization is None:
-        raise CliError(f"No organisation `{organisation}` is visible to your `gh` login.")
+        raise CliError(unseen_organisation(organisation))
     return answer.data.organization.repositories
 
 

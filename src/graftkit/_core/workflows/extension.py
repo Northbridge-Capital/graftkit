@@ -6,20 +6,19 @@ The templates are ``string.Template`` texts with ``$name``, ``$package`` and ``$
 from __future__ import annotations
 
 import re
-import tomllib
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 from pathlib import Path
 from string import Template
 
-import tomlkit
 from cli_interview_kit import CliError
+from tomlkit import TOMLDocument
 
 from graftkit import __version__
 from graftkit._core import patterns
 from graftkit._core.extension import ENTRY_POINT_GROUP
 from graftkit._core.identity import CLI_NAME, CONFIG_FILE
-from graftkit._core.skills.edit import child_table, names, set_names
+from graftkit._core.tomlfile import child_table, edit_toml, names, read_toml, set_names
 
 NAME = re.compile(patterns.NAME)
 PACKAGE = re.compile(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$")
@@ -39,9 +38,10 @@ def default_package(root: Path | None) -> str | None:
     """Return the import name of the root's own project, if its package folder exists."""
     if root is None or not (root / "pyproject.toml").is_file():
         return None
+    # Only a default: a project file that does not read leaves the question without one.
     try:
-        project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError:
+        project = read_toml(root / "pyproject.toml")
+    except CliError:
         return None
     name = str(project.get("project", {}).get("name", "")).replace("-", "_").replace(".", "_")
     return name if name and package_dir(root, name) is not None else None
@@ -61,10 +61,7 @@ def scaffold(root: Path, name: str, package: str) -> list[Path]:
     pyproject = root / "pyproject.toml"
     if not pyproject.is_file():
         raise CliError("An extension lives in the repository's Python project; add pyproject.toml.")
-    try:
-        project_table = tomllib.loads(pyproject.read_text(encoding="utf-8")).get("project")
-    except tomllib.TOMLDecodeError as error:
-        raise CliError(f"pyproject.toml is not valid TOML: {error}.") from error
+    project_table = read_toml(pyproject).get("project")
     if not isinstance(project_table, dict):
         raise CliError("pyproject.toml has no [project] table; the extension registers there.")
     folder = package_dir(root, package)
@@ -109,21 +106,27 @@ def _templates() -> list[tuple[str, Path, str]]:
 
 def _register(pyproject: Path, name: str, target: str) -> None:
     """Add the entry point, and this core's minor series as a dev dependency, to pyproject.toml."""
-    document = tomlkit.parse(pyproject.read_text(encoding="utf-8"))
-    groups = child_table(child_table(document, "project"), "entry-points", super_table=True)
-    child_table(groups, ENTRY_POINT_GROUP)[name] = target
-    dependency_groups = child_table(document, "dependency-groups")
-    dev = names(dependency_groups, "dev")
-    if not any(re.split(r"[\s<>=!~;\[]", item)[0] == CLI_NAME for item in dev):
-        set_names(dependency_groups, "dev", [*dev, f"{CLI_NAME}~={__version__}"])
-    _ = pyproject.write_text(tomlkit.dumps(document), encoding="utf-8")
+
+    def change(document: TOMLDocument) -> None:
+        """Register the entry point and add the dev dependency once."""
+        groups = child_table(child_table(document, "project"), "entry-points", super_table=True)
+        child_table(groups, ENTRY_POINT_GROUP)[name] = target
+        dependency_groups = child_table(document, "dependency-groups")
+        dev = names(dependency_groups, "dev")
+        if not any(re.split(r"[\s<>=!~;\[]", item)[0] == CLI_NAME for item in dev):
+            set_names(dependency_groups, "dev", [*dev, f"{CLI_NAME}~={__version__}"])
+
+    edit_toml(pyproject, change)
 
 
 def _point_root_at(config: Path, name: str) -> None:
     """Set ``[cli] extension`` in graftkit.toml, replacing a ``core`` pin."""
-    document = tomlkit.parse(config.read_text(encoding="utf-8"))
-    cli = child_table(document, "cli")
-    if "core" in cli:
-        del cli["core"]
-    cli["extension"] = name
-    _ = config.write_text(tomlkit.dumps(document), encoding="utf-8")
+
+    def change(document: TOMLDocument) -> None:
+        """Drop the core pin and name the extension."""
+        cli = child_table(document, "cli")
+        if "core" in cli:
+            del cli["core"]
+        cli["extension"] = name
+
+    edit_toml(config, change)

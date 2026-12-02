@@ -26,7 +26,8 @@ The public API is `graftkit` and `graftkit.testing`; everything else lives in th
 launcher       find the root, run the pinned version, never twice
 context        what the core knows before any command runs: root, extension, settings, GitHub, git
 app            one App from the core commands and the extension's
-commands/      declarations and rendering only, one module per command
+commands/      declarations and rendering only, one module per command; _shared for what
+               several declare alike (--json, a setting's question)
 workflows/     what the commands do: take values, return reports, never print
 conformance    the command standard, for the core and every extension
 agent          the agent policy annotation
@@ -35,6 +36,7 @@ git            checkouts through git and gh: clones, fast-forwards, pull request
 readme         the README's For agents section, which the map shows
 process        the one way git, gh and uv run, failing with the command, its message and a hint
 extension      loading extensions from entry points; Extension.from_package
+tomlfile       reading TOML files, and editing them in place with comments kept
 config, settings, root, identity, patterns, models
                graftkit.toml, the settings layers, the root, the names, the formats
 skills/        the skills engine
@@ -67,8 +69,10 @@ testing/       public test helpers and the pytest plugin
 - **The lock is JSON**, written by the tool and never edited by hand; tags are labels, the
   commit and the content hashes are the truth.
 - **Settings questions derive from the `Settings` model:** the field's description is the help
-  and the model is the validator, so a new setting is one field. `load_settings` returns each
-  value's layer with the settings, so `config show` reads the layering instead of redoing it.
+  and the model is the validator, so a new setting is one field. One loader reads every layer
+  and returns each value's layer with the settings, so `config show` reads the layering instead
+  of redoing it. Settings are read when a command first needs them: an invalid value fails that
+  command once, and the commands that need none still run.
 - **Role is GitHub access.** The `org` commands work from the person's own `gh` login, so they
   see only what that login can read, and report the person's access to each repository.
   Permissions stay where they are managed (for Northbridge, Terraform); graftkit keeps no

@@ -217,7 +217,7 @@
         {
           "flag": "--json",
           "kind": "switch",
-          "help": "Print a JSON document with each command's options and questions."
+          "help": "Print every command, with its options and questions, as JSON."
         }
       ],
       "interview": null
@@ -421,8 +421,8 @@
             "flag_choices_from": null,
             "items_from": null,
             "labels": {},
-            "default": "example/agent-skills",
-            "default_from": null,
+            "default": null,
+            "default_from": "content_repository",
             "required": false,
             "validator": "valid_setting",
             "metavar": null,

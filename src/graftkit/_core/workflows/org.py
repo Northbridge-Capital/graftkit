@@ -16,13 +16,11 @@ from graftkit._core.readme import for_agents
 from graftkit._core.settings import Settings
 from graftkit._core.skills.generate import SkillCommand, skill_commands
 
-SEARCH_LIMIT = 30
-"""How many files ``org search`` returns unless told otherwise; ``gh search code``'s default."""
 
-
-class RepositoryEntry(Repository):
+class RepositoryEntry(FrozenModel):
     """One repository in the map: what it is, what it offers others, and its commands."""
 
+    repository: Repository = Field(description="What GitHub says about it.")
     for_agents: str | None = Field(description="Its README's For agents section, if any.")
     commands: tuple[SkillCommand, ...] = Field(
         description="Its graftkit commands, from its generated skill; empty if it is not a root."
@@ -50,10 +48,13 @@ class Skipped(FrozenModel):
 
 
 class CloneReport(FrozenModel):
-    """What ``org clone`` did in the folder."""
+    """What ``org clone`` did in the folder, up to the failure that stopped it, if one did."""
 
     cloned: tuple[str, ...] = Field(description="The repositories it cloned.")
     present: tuple[str, ...] = Field(description="The ones the folder already held.")
+    failed: Skipped | None = Field(
+        default=None, description="The clone that failed and stopped it, and why; None if none."
+    )
 
 
 class SyncReport(FrozenModel):
@@ -65,54 +66,55 @@ class SyncReport(FrozenModel):
     missing: tuple[str, ...] = Field(description="The repositories the folder has no clone of.")
 
 
-def repositories(
-    settings: Settings, github: Fetcher, *, files: bool = False
-) -> tuple[RepositorySnapshot, ...]:
-    """Return the configured organisation's repositories the person can see, ``files`` read."""
-    return github.organisation_repositories(settings.require("organisation"), files=files)
+def repositories(organisation: str, github: Fetcher) -> tuple[Repository, ...]:
+    """Return an organisation's repositories the person can see."""
+    found = github.organisation_repositories(organisation, files=False)
+    return tuple(snapshot.repository for snapshot in found)
 
 
-def org_map(settings: Settings, github: Fetcher) -> OrgMap:
-    """Return the map of the configured organisation's repositories the person can see."""
-    active = _active(settings, github, files=True)
-    return OrgMap(
-        organisation=settings.require("organisation"),
-        repositories=tuple(_entry(repository) for repository in active),
-    )
+def org_map(organisation: str, github: Fetcher) -> OrgMap:
+    """Return the map of an organisation's repositories the person can see."""
+    found = github.organisation_repositories(organisation, files=True)
+    active = (snapshot for snapshot in found if not snapshot.repository.archived)
+    return OrgMap(organisation=organisation, repositories=tuple(_entry(s) for s in active))
 
 
 def search(
-    settings: Settings, github: Fetcher, query: str, repository: str | None, limit: int | None
+    organisation: str, github: Fetcher, query: str, repository: str | None, limit: int
 ) -> tuple[CodeMatch, ...]:
-    """Return the files of the configured organisation, or one repository, matching a query."""
-    organisation = settings.require("organisation")
-    return github.search_code(organisation, query, repository, limit or SEARCH_LIMIT)
+    """Return the files of an organisation, or one of its repositories, matching a query."""
+    return github.search_code(organisation, query, repository, limit)
 
 
-def clone(settings: Settings, github: Fetcher, git: Git, into: Path, step: Step) -> CloneReport:
+def clone(
+    settings: Settings, organisation: str, github: Fetcher, git: Git, into: Path, step: Step
+) -> CloneReport:
     """Clone every visible, non-archived repository missing from a folder, with the identity."""
-    organisation = settings.require("organisation")
     identity = {"user.name": settings.git_name, "user.email": settings.git_email}
     # Set by the clone itself, so a clone never exists without the identity.
     config = {key: value for key, value in identity.items() if value is not None}
-    active = _active(settings, github)
+    active = _active(organisation, github)
     cloned: list[str] = []
     present: list[str] = []
+    failed: Skipped | None = None
     for index, repository in enumerate(active, 1):
         step(index, len(active), repository.name)
         folder = into / repository.name
         if folder.exists():
             present.append(repository.name)
             continue
-        git.clone(f"{organisation}/{repository.name}", folder, config)
+        try:
+            git.clone(f"{organisation}/{repository.name}", folder, config)
+        except CliError as error:
+            failed = Skipped(name=repository.name, reason=" ".join(str(error).split()))
+            break
         cloned.append(repository.name)
-    return CloneReport(cloned=tuple(cloned), present=tuple(present))
+    return CloneReport(cloned=tuple(cloned), present=tuple(present), failed=failed)
 
 
-def sync(settings: Settings, github: Fetcher, git: Git, into: Path, step: Step) -> SyncReport:
+def sync(organisation: str, github: Fetcher, git: Git, into: Path, step: Step) -> SyncReport:
     """Fast-forward every clean clone in a folder; report the ones left alone, and why."""
-    organisation = settings.require("organisation")
-    active = _active(settings, github)
+    active = _active(organisation, github)
     updated: list[str] = []
     current: list[str] = []
     skipped: list[Skipped] = []
@@ -139,11 +141,9 @@ def sync(settings: Settings, github: Fetcher, git: Git, into: Path, step: Step) 
     )
 
 
-def _active(
-    settings: Settings, github: Fetcher, *, files: bool = False
-) -> tuple[RepositorySnapshot, ...]:
-    """Return the visible repositories that are not archived, with ``files`` read."""
-    return tuple(r for r in repositories(settings, github, files=files) if not r.archived)
+def _active(organisation: str, github: Fetcher) -> tuple[Repository, ...]:
+    """Return an organisation's visible repositories that are not archived."""
+    return tuple(r for r in repositories(organisation, github) if not r.archived)
 
 
 def _fast_forward(git: Git, folder: Path, source: str, branch: str | None) -> bool:
@@ -166,12 +166,10 @@ def _fast_forward(git: Git, folder: Path, source: str, branch: str | None) -> bo
     return git.fast_forward(folder)
 
 
-def _entry(repository: RepositorySnapshot) -> RepositoryEntry:
+def _entry(snapshot: RepositorySnapshot) -> RepositoryEntry:
     """Return a repository's map entry, from its metadata, README and generated skill."""
-    return RepositoryEntry.model_validate(
-        {
-            **repository.model_dump(include=set(Repository.model_fields)),
-            "for_agents": for_agents(repository.readme) if repository.readme else None,
-            "commands": skill_commands(repository.skill) if repository.skill else (),
-        }
+    return RepositoryEntry(
+        repository=snapshot.repository,
+        for_agents=for_agents(snapshot.readme) if snapshot.readme else None,
+        commands=skill_commands(snapshot.skill) if snapshot.skill else (),
     )

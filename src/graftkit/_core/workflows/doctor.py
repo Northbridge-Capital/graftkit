@@ -34,6 +34,7 @@ def run_checks(context: Context) -> list[Check]:
         check_tool("uv"),
         check_tool("git"),
         check_github(),
+        _settings_check(context),
         *_root_checks(context),
         *([_readme_check(context.root)] if context.root else []),
     ]
@@ -57,6 +58,15 @@ def check_github() -> Check:
     except CliError:
         return Check(name="gh", result="failed", detail="Not logged in; run `gh auth login`.")
     return Check(name="gh", result="ok", detail="logged in")
+
+
+def _settings_check(context: Context) -> Check:
+    """Check that every settings layer reads and is valid; commands read them only when needed."""
+    try:
+        _ = context.settings
+    except CliError as error:
+        return Check(name="settings", result="failed", detail=str(error))
+    return Check(name="settings", result="ok", detail="valid")
 
 
 def _root_checks(context: Context) -> list[Check]:
