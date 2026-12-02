@@ -37,7 +37,7 @@ def command(context: Context) -> Command:
         """Clone what is missing, then say what was cloned and what was there already."""
         into = Path(invocation.options["into"] or ".")
         with invocation.console.progress("Cloning") as step:
-            report = clone(context.settings, context.github, into, step)
+            report = clone(context.settings, context.github, context.git, into, step)
         for name in report.cloned:
             invocation.console.success(f"Cloned {name}")
         if report.present:
@@ -47,7 +47,7 @@ def command(context: Context) -> Command:
         """Fast-forward the clones, then say what moved and what was left alone, and why."""
         into = Path(invocation.options["into"] or ".")
         with invocation.console.progress("Syncing") as step:
-            report = sync(context.settings, context.github, into, step)
+            report = sync(context.settings, context.github, context.git, into, step)
         for name in report.updated:
             invocation.console.success(f"Updated {name}")
         if report.current:

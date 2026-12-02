@@ -221,8 +221,8 @@ def _sync(context: Context, catalog: Catalog, invocation: Invocation) -> None:
 def _update(context: Context, catalog: Catalog, invocation: Invocation) -> None:
     """Move source pins forward and sync, or open the update as a pull request."""
     options = invocation.options
-    publisher = context.publisher if options["pr"] else None
-    report = _workflow(context, catalog).update(options["source"], options["to"], publisher)
+    git = context.git if options["pr"] else None
+    report = _workflow(context, catalog).update(options["source"], options["to"], git)
     for source, current, tag in report.moves:
         invocation.console.info(f"{source}: {current} -> {tag}")
     if report.sync is None:
@@ -238,7 +238,7 @@ def _promote(context: Context, invocation: Invocation) -> None:
     url = promote(
         context.require_repo(),
         context.github,
-        context.publisher,
+        context.git,
         invocation.options["skill"],
         invocation.options["bundle"],
     )

@@ -116,7 +116,7 @@ def test_missing_uv_is_reported(
     monkeypatch.chdir(graftkit_root('[cli]\ncore = "9.9.9"\n'))
     monkeypatch.setattr(shutil, "which", lambda name: None)
     assert main(["describe"], Recorder()) == 1
-    assert "install uv" in capsys.readouterr().err
+    assert "Install uv" in capsys.readouterr().err
 
 
 def test_invalid_config_runs_here_with_a_warning(

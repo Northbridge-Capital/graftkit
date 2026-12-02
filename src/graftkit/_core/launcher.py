@@ -19,6 +19,7 @@ from graftkit._core.app import build_app
 from graftkit._core.config import CliConfig, load_config
 from graftkit._core.context import Context
 from graftkit._core.identity import CLI_NAME, env_var
+from graftkit._core.process import UV_INSTALL
 from graftkit._core.root import ROOT_ENV, locate
 
 DELEGATED_ENV = env_var("DELEGATED")
@@ -74,8 +75,7 @@ def _delegation(root: Path, args: Sequence[str]) -> list[str] | None:
         return None
     if shutil.which(command[0]) is None:
         raise CliError(
-            f"{root} pins its graftkit version, which runs through `{command[0]}`; "
-            "install uv from https://docs.astral.sh/uv/."
+            f"{root} pins its graftkit version, which runs through `{command[0]}`. {UV_INSTALL}"
         )
     return [*command, *args]
 

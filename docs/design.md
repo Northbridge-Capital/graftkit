@@ -24,15 +24,16 @@ The public API is `graftkit` and `graftkit.testing`; everything else lives in th
 
 ```
 launcher       find the root, run the pinned version, never twice
-context        what the core knows before any command runs: root, extension, settings, GitHub
+context        what the core knows before any command runs: root, extension, settings, GitHub, git
 app            one App from the core commands and the extension's
 commands/      declarations and rendering only, one module per command
 workflows/     what the commands do: take values, return reports, never print
 conformance    the command standard, for the core and every extension
 agent          the agent policy annotation
 github         GitHub through gh: releases, archives, an organisation's repositories, code search
+git            checkouts through git and gh: clones, fast-forwards, pull requests
 readme         the README's For agents section, which the map shows
-process        running git and gh, failing with the command and its message
+process        the one way git, gh and uv run, failing with the command, its message and a hint
 extension      loading extensions from entry points; Extension.from_package
 config, settings, root, identity, patterns, models
                graftkit.toml, the settings layers, the root, the names, the formats
@@ -44,7 +45,6 @@ skills/        the skills engine
   links          one link per skill for each harness that needs it
   spec           the Agent Skills specification
   generate       the generated graftkit skill, and reading its command table back
-  publish        pull requests through git and gh
 testing/       public test helpers and the pytest plugin
 ```
 
@@ -72,7 +72,7 @@ testing/       public test helpers and the pytest plugin
 - **Role is GitHub access.** The `org` commands work from the person's own `gh` login, so they
   see only what that login can read, and report the person's access to each repository.
   Permissions stay where they are managed (for Northbridge, Terraform); graftkit keeps no
-  permission model of its own. Before opening a pull request, the publisher asks GitHub for the
+  permission model of its own. Before opening a pull request, `git` asks GitHub for the
   person's access and fails early below `WRITE`; GitHub still enforces every write.
 - **The map is built per person, on demand, from what repositories already hold:** GitHub's
   metadata, the README's `## For agents` section, and the commands table of the generated

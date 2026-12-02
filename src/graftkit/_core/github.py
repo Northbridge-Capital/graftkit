@@ -8,8 +8,6 @@ from __future__ import annotations
 import io
 import os
 import re
-import shutil
-import subprocess
 import tarfile
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
@@ -22,20 +20,13 @@ from graftkit._core.errors import one_line
 from graftkit._core.identity import env_var, user_folder
 from graftkit._core.models import FrozenModel
 from graftkit._core.patterns import REPOSITORY_NAME
+from graftkit._core.process import run_program
 from graftkit._core.readme import README_FILE
 from graftkit._core.skills.generate import GENERATED_SKILL_FILE
 
-GH_INSTALL = "Install the GitHub CLI (https://cli.github.com) and run `gh auth login`."
-_TIMEOUT_SECONDS = 300  # a release tarball can be large
 CACHE_ENV = env_var("CACHE")
 """Overrides where downloaded archives are cached."""
-_HTTP_STATUS = re.compile(r"HTTP (\d{3})")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
-_HINTS = {
-    "401": "is `gh` logged in? Run `gh auth status`",
-    "403": "rate limited, or no access; run `gh auth status`",
-    "404": "does it exist, and can your `gh` login read it?",
-}
 
 
 Permission = Literal["ADMIN", "MAINTAIN", "WRITE", "TRIAGE", "READ"]
@@ -143,7 +134,7 @@ class GitHubCLI:
 
     def latest_release(self, repository: str) -> str:
         """Return the tag of a repository's latest release."""
-        tag = self._gh("api", f"repos/{repository}/releases/latest", "--jq", ".tag_name")
+        tag = run_program("gh", "api", f"repos/{repository}/releases/latest", "--jq", ".tag_name")
         if not tag.strip():
             raise CliError(f"{repository} has no release; name a tag with --to.")
         return tag.decode().strip()
@@ -151,7 +142,8 @@ class GitHubCLI:
     def resolve(self, repository: str, tag: str) -> str:
         """Return the commit a tag points to."""
         sha = (
-            self._gh(
+            run_program(
+                "gh",
                 "api",
                 f"repos/{repository}/commits/{tag}",
                 "-H",
@@ -182,7 +174,9 @@ class GitHubCLI:
             variables = ["-f", f"organisation={organisation}", "-F", f"files={str(files).lower()}"]
             if cursor is not None:
                 variables += ["-f", f"cursor={cursor}"]
-            raw = self._gh("api", "graphql", "-f", f"query={_REPOSITORIES_QUERY}", *variables)
+            raw = run_program(
+                "gh", "api", "graphql", "-f", f"query={_REPOSITORIES_QUERY}", *variables
+            )
             page = _repositories_page(raw, organisation)
             found += [node.snapshot() for node in page.nodes]
             if not page.page.more:
@@ -198,7 +192,8 @@ class GitHubCLI:
     ) -> tuple[CodeMatch, ...]:
         """Return up to ``limit`` files of the organisation, or of one repository, matching."""
         scope = ["--repo", f"{organisation}/{repository}"] if repository else []
-        raw = self._gh(
+        raw = run_program(
+            "gh",
             "search",
             "code",
             "--owner",
@@ -223,7 +218,7 @@ class GitHubCLI:
         path = self._cache / repository.replace("/", "__") / f"{commit}.tar.gz"
         if path.is_file():
             return path.read_bytes()
-        archive = self._gh("api", f"repos/{repository}/tarball/{commit}")
+        archive = run_program("gh", "api", f"repos/{repository}/tarball/{commit}")
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             partial = path.with_suffix(f".{os.getpid()}.partial")
@@ -232,25 +227,6 @@ class GitHubCLI:
         except OSError:
             pass  # A cache that cannot be written only costs a download next time.
         return archive
-
-    def _gh(self, *args: str) -> bytes:
-        """Run ``gh`` and return its output."""
-        gh = shutil.which("gh")
-        if gh is None:
-            raise CliError(f"This needs GitHub access. {GH_INSTALL}")
-        command = " ".join(("gh", *args[:2]))
-        try:
-            result = subprocess.run(  # noqa: S603 -- a resolved path, arguments from code
-                [gh, *args], capture_output=True, check=False, timeout=_TIMEOUT_SECONDS
-            )
-        except (OSError, subprocess.TimeoutExpired) as error:
-            raise CliError(f"`{command}` did not run: {error}.") from error
-        if result.returncode != 0:
-            message = result.stderr.decode(errors="replace").strip() or "no output"
-            status = _HTTP_STATUS.search(message)
-            hint = f" ({_HINTS[status.group(1)]})" if status and status.group(1) in _HINTS else ""
-            raise CliError(f"`{command}` failed: {message}{hint}.")
-        return result.stdout
 
 
 def default_cache_dir() -> Path:

@@ -60,7 +60,7 @@ def test_doctor_fails_on_a_broken_root(
 
 @pytest.mark.parametrize(
     ("which", "detail"),
-    [(lambda name: None, "Not on the PATH"), (lambda name: "/no/such/tool", "does not run")],
+    [(lambda name: None, "is not on the PATH"), (lambda name: "/no/such/tool", "did not run")],
 )
 def test_doctor_fails_without_tools(
     which: Callable[[str], str | None],
@@ -74,15 +74,13 @@ def test_doctor_fails_without_tools(
 
 
 def test_gh_check(monkeypatch: pytest.MonkeyPatch) -> None:
-    import subprocess
-
     check = doctor_workflow.check_github
     monkeypatch.setattr(shutil, "which", lambda name: None)
     assert check().result == "failed"
     monkeypatch.setattr(shutil, "which", lambda name: "/bin/gh")
 
-    def status(code: int) -> Callable[..., subprocess.CompletedProcess[str]]:
-        return lambda *a, **k: subprocess.CompletedProcess([], code, stdout="", stderr="")
+    def status(code: int) -> Callable[..., subprocess.CompletedProcess[bytes]]:
+        return lambda *a, **k: subprocess.CompletedProcess([], code, stdout=b"", stderr=b"")
 
     monkeypatch.setattr(subprocess, "run", status(0))
     assert check().detail == "logged in"
@@ -93,7 +91,7 @@ def test_gh_check(monkeypatch: pytest.MonkeyPatch) -> None:
         raise OSError("no")
 
     monkeypatch.setattr(subprocess, "run", broken)
-    assert "does not run" in check().detail
+    assert "did not run" in check().detail
 
 
 @pytest.mark.usefixtures("tools")

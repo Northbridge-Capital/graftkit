@@ -11,8 +11,9 @@ from typing import TypedDict
 from cli_interview_kit import Command
 
 from graftkit import Extension, Repo, __version__
+from graftkit._core.github import CodeMatch, RepositorySnapshot
 from graftkit._core.skills.content import content_hash
-from graftkit.testing import FakeGitHub
+from graftkit.testing import FakeGit, FakeGitHub
 
 VENDOR_REPO = "acme/agent-skills"
 CONTENT_REPOSITORY = "example/agent-skills"
@@ -20,6 +21,14 @@ CORE = f'[cli]\ncore = "{__version__}"\n'
 """A root pinning the running core, so nothing delegates."""
 
 GENERATED_SKILL_FILE = Path(".agents/skills/graftkit/SKILL.md")
+
+
+GIT_IDENTITY = {
+    f"GIT_{role}_{field}": value
+    for role in ("AUTHOR", "COMMITTER")
+    for field, value in (("NAME", "t"), ("EMAIL", "t@example.com"))
+}
+"""Who commits in tests that run real git, whatever the machine's git config says."""
 
 
 def git(*args: str, cwd: Path) -> str:
@@ -52,32 +61,6 @@ def command_extension(*names: str, annotations: dict[str, str] | None = None) ->
     return Extension(name="acme", commands=commands)
 
 
-class FakePublisher:
-    """Applies proposed changes to local folders and records the pull requests."""
-
-    def __init__(self, content: Path | None = None) -> None:
-        self.content = content
-        self.opened: list[tuple[str, str, str]] = []
-        self.bodies: list[str] = []
-
-    def propose(
-        self, repository: str, branch: str, title: str, body: str, change: Callable[[Path], None]
-    ) -> str:
-        assert self.content is not None
-        change(self.content)
-        self.opened.append((repository, branch, title))
-        self.bodies.append(body)
-        return f"https://github.com/{repository}/pull/{len(self.opened)}"
-
-    def propose_here(
-        self, root: Path, branch: str, title: str, body: str, apply: Callable[[], None]
-    ) -> str:
-        apply()
-        self.opened.append((str(root), branch, title))
-        self.bodies.append(body)
-        return "https://github.com/acme/repo/pull/9"
-
-
 def skill_md(name: str, body: str = "Body.") -> bytes:
     return f"---\nname: {name}\ndescription: Use for {name}.\n---\n\n{body}\n".encode()
 
@@ -93,6 +76,45 @@ class OfflineFetcher(FakeGitHub):
 
     def files(self, repository: str, commit: str, folders: Iterable[str]) -> dict[str, bytes]:
         raise AssertionError("went online")
+
+    def organisation_repositories(
+        self, organisation: str, *, files: bool
+    ) -> tuple[RepositorySnapshot, ...]:
+        raise AssertionError("went online")
+
+    def search_code(
+        self, organisation: str, query: str, repository: str | None, limit: int
+    ) -> tuple[CodeMatch, ...]:
+        raise AssertionError("went online")
+
+
+class OfflineGit(FakeGit):
+    """Fails on anything that would run git or gh: the default in tests, so none reaches them."""
+
+    def clone(self, repository: str, folder: Path, config: Mapping[str, str]) -> None:
+        raise AssertionError("ran git")
+
+    def origin(self, folder: Path) -> str | None:
+        raise AssertionError("ran git")
+
+    def branch(self, folder: Path) -> str:
+        raise AssertionError("ran git")
+
+    def is_clean(self, folder: Path) -> bool:
+        raise AssertionError("ran git")
+
+    def fast_forward(self, folder: Path) -> bool:
+        raise AssertionError("ran git")
+
+    def propose(
+        self, repository: str, branch: str, title: str, body: str, change: Callable[[Path], None]
+    ) -> str:
+        raise AssertionError("ran git")
+
+    def propose_here(
+        self, root: Path, branch: str, title: str, body: str, apply: Callable[[], None]
+    ) -> str:
+        raise AssertionError("ran git")
 
 
 def manifest(requires_core: str = ">=0.1", schema: int = 1) -> bytes:

@@ -51,7 +51,8 @@ Testing
 Helpers for testing an extension, or the core. The pytest plugin, registered as ``graftkit``
 wherever the package is installed, provides them as fixtures: ``graftkit_root(config)`` makes a
 temporary root with the developer's ``GRAFTKIT_*`` variables and user config kept out,
-``graftkit_run(root, *args, ...)`` is ``run``, and ``fake_github`` is a fresh ``FakeGitHub``.
+``graftkit_run(root, *args, ...)`` is ``run``, ``fake_github`` is a fresh ``FakeGitHub`` and
+``fake_git`` a fresh ``FakeGit``.
 
 .. autosummary::
    :toctree: generated/
@@ -62,4 +63,7 @@ temporary root with the developer's ``GRAFTKIT_*`` variables and user config kep
    make_root
    assert_conformant
    FakeGitHub
+   FakeGit
+   FakeClone
+   PullRequest
    isolate

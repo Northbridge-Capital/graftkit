@@ -8,12 +8,12 @@ from cli_interview_kit import CliError, Command
 from pydantic import ConfigDict, Field
 
 from graftkit._core.extension import Extension, extension_commands, load_extension
+from graftkit._core.git import Git, GitCLI
 from graftkit._core.github import Fetcher, GitHubCLI
 from graftkit._core.identity import CONFIG_FILE
 from graftkit._core.models import FrozenModel
 from graftkit._core.root import Repo
 from graftkit._core.settings import Settings, load_settings
-from graftkit._core.skills.publish import GhPublisher, Publisher
 
 
 # A broken config or extension is recorded, never raised: the core and `doctor` must still run.
@@ -30,7 +30,9 @@ class Context(FrozenModel):
         default_factory=Settings, description="The settings in force, with or without a root."
     )
     github: Fetcher = Field(description="Read access to GitHub, `gh` unless replaced.")
-    publisher: Publisher = Field(description="Opens pull requests, `git` and `gh` unless replaced.")
+    git: Git = Field(
+        description="Changes checkouts and opens pull requests, `git` and `gh` unless replaced."
+    )
     problems: tuple[str, ...] = Field(
         default=(), description="Why the configuration or the extension could not be loaded."
     )
@@ -40,14 +42,14 @@ class Context(FrozenModel):
         cls,
         root: Path | None,
         github: Fetcher | None = None,
-        publisher: Publisher | None = None,
+        git: Git | None = None,
         extension: Extension | None = None,
     ) -> Context:
         """Load a root and its extension (or use ``extension``), recording failures as problems."""
         base = cls(
             root=root,
             github=github if github is not None else GitHubCLI(),
-            publisher=publisher if publisher is not None else GhPublisher(),
+            git=git if git is not None else GitCLI(),
         )
         if root is None:
             try:
