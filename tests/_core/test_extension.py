@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import textwrap
 from collections.abc import Callable
 from pathlib import Path
@@ -11,6 +12,7 @@ from cli_interview_kit import CliError, Command
 
 from graftkit import Extension, Repo
 from graftkit._core.conformance import check_extension
+from graftkit._core.extension import RESERVED
 from graftkit.testing import assert_conformant, run
 
 from builders import CORE
@@ -116,3 +118,9 @@ def test_a_command_module_must_build_a_command(
     repo = Repo.load(graftkit_root(CORE))
     with pytest.raises(CliError, match=r"`.*\.odd\.command` returned int, not a Command"):
         _ = Extension.from_package("acme", package).commands(repo)
+
+
+def test_the_extension_guide_lists_every_reserved_name() -> None:
+    guide = (Path(__file__).parents[2] / "docs" / "extending.md").read_text(encoding="utf-8")
+    line = guide.split("Top-level names avoid the core's:", 1)[1].split("\n- ", 1)[0]
+    assert set(re.findall(r"`([a-z-]+)`", line)) == RESERVED

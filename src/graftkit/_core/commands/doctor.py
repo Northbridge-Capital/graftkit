@@ -10,7 +10,13 @@ from rich.table import Table
 
 from graftkit._core.agent import RUN
 from graftkit._core.context import Context
-from graftkit._core.workflows.doctor import run_checks
+from graftkit._core.workflows.doctor import Result, run_checks
+
+_STYLES: dict[Result, str] = {
+    "ok": "[green]ok[/]",
+    "warning": "[yellow]warning[/]",
+    "failed": "[red]failed[/]",
+}
 
 
 def command(context: Context) -> Command:
@@ -21,10 +27,9 @@ def command(context: Context) -> Command:
         checks = run_checks(context)
         table = Table("Check", "Result", "Detail")
         for check in checks:
-            result = "[green]ok[/]" if check.ok else "[red]failed[/]"
-            table.add_row(check.name, result, check.detail)
+            table.add_row(check.name, _STYLES[check.result], check.detail)
         invocation.console.print(table)
-        if failed := [check.name for check in checks if not check.ok]:
+        if failed := [check.name for check in checks if check.result == "failed"]:
             raise CliError(f"doctor found problems: {', '.join(failed)}.")
 
     return Command(

@@ -37,6 +37,15 @@ It is built for agents from the start. They learn a repository's commands from a
 skill, run the ones marked safe, and hand the rest to a person. Agent skills are distributed
 like code: reviewed once centrally, then pinned and hash-checked everywhere.
 
+## For agents
+
+- **Provides:** the `graftkit` CLI core (the root-aware launcher, skills distribution, the `org`
+  commands) and the extension API, `graftkit` and `graftkit.testing`.
+- **Concepts:** root, extension, the command standard, agent policy, skill sources and bundles,
+  the content repository, the generated skill, the organisation map.
+- **Entry points:** `src/graftkit/_core/app.py` (every core command), `docs/design.md` (how it
+  works), `docs/extending.md` (writing an extension).
+
 > **Status:** alpha (`0.x`). The public API is listed in the
 > [API reference](https://northbridge-capital.github.io/graftkit/api.html); a breaking change
 > bumps the minor version.
@@ -138,7 +147,8 @@ With `git_name` and `git_email` set, every new clone gets that git identity, for
 work identity on a machine whose global one is personal.
 
 The map reads each repository's GitHub description and topics, its README's `## For agents`
-section, and the commands of its generated `graftkit` skill. The generated skill points agents
+section ([three bullets](https://northbridge-capital.github.io/graftkit/extending.html), which
+`graftkit doctor` checks), and the commands of its generated `graftkit` skill. The generated skill points agents
 to `graftkit org map --json` whenever a task reaches beyond the repository.
 
 ## Your own commands

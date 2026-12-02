@@ -32,6 +32,8 @@ version).
 - `skills promote` and `skills update --pr` check your access to the target repository first: below
   `WRITE` they fail before cloning, branching or editing anything, and say which repository and
   what access is needed.
+- `graftkit doctor` warns when a root's README lacks the `## For agents` section (`Provides`,
+  `Concepts`, `Entry points`) that `org map` shows; a warning never fails `doctor`.
 - Running git and gh moved from `graftkit._core.skills.publish` to `graftkit._core.process`
   (internal), now that the org commands use it too.
 

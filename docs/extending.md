@@ -58,7 +58,8 @@ in every extension:
 
 - Names are lowercase words joined by single hyphens. A module `deploy_bundle.py` defines the
   command `deploy-bundle`.
-- Top-level names avoid the core's: `init`, `skills`, `doctor`, `describe`, `extension`, `help`.
+- Top-level names avoid the core's: `describe`, `doctor`, `extension`, `help`, `init`, `org`,
+  `skills`.
 - Every help text (commands, options, questions) is one sentence: it starts with a capital
   letter or a backtick, ends with a period, and fits in 80 characters.
 - `graftkit.*` annotations are known ones with valid values (see below).
@@ -85,6 +86,23 @@ checks, local scaffolding); leave deploys, releases and anything that changes sh
 `graftkit` skill: every command of the repository, core and extension, with what it does, its
 policy, and how to run it through `--questions`. `skills sync --check` fails when the commands
 change until the skill is regenerated.
+
+## The README's `For agents` section
+
+`graftkit org map` shows every repository of the organisation to people and agents, with its
+GitHub description, its commands (from the generated skill) and its README's `## For agents`
+section: what other repositories can use from it, which a description and a command list cannot
+say. Write it as exactly three labelled bullets:
+
+```markdown
+## For agents
+
+- **Provides:** what other repositories use from this one.
+- **Concepts:** the domain terms it owns.
+- **Entry points:** where to start reading or running it.
+```
+
+`graftkit doctor` warns when the README lacks the section or its bullets; nothing fails.
 
 ## Testing
 

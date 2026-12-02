@@ -20,7 +20,7 @@ from builders import CORE
 @pytest.fixture
 def tools(monkeypatch: pytest.MonkeyPatch) -> Callable[[Callable[[str], str | None]], None]:
     """Return a setter for what ``doctor`` finds on the PATH; ``gh`` is logged in."""
-    logged_in = doctor_workflow.Check(name="gh", ok=True, detail="logged in")
+    logged_in = doctor_workflow.Check(name="gh", result="ok", detail="logged in")
     monkeypatch.setattr(doctor_workflow, "check_github", lambda: logged_in)
 
     def use(which: Callable[[str], str | None]) -> None:
@@ -78,7 +78,7 @@ def test_gh_check(monkeypatch: pytest.MonkeyPatch) -> None:
 
     check = doctor_workflow.check_github
     monkeypatch.setattr(shutil, "which", lambda name: None)
-    assert not check().ok
+    assert check().result == "failed"
     monkeypatch.setattr(shutil, "which", lambda name: "/bin/gh")
 
     def status(code: int) -> Callable[..., subprocess.CompletedProcess[str]]:
@@ -94,3 +94,18 @@ def test_gh_check(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(subprocess, "run", broken)
     assert "does not run" in check().detail
+
+
+@pytest.mark.usefixtures("tools")
+def test_doctor_warns_about_a_readme_without_the_for_agents_section(
+    graftkit_root: Callable[[str], Path],
+) -> None:
+    root = graftkit_root(CORE)
+    _ = (root / "README.md").write_text("# tools\n")
+    result = run(root, "doctor")
+    assert result.code == 0, result.err
+    assert "warning" in result.out
+    assert "For agents" in result.out
+    section = "- **Provides:** a.\n- **Concepts:** b.\n- **Entry points:** c.\n"
+    _ = (root / "README.md").write_text(f"# tools\n\n## For agents\n\n{section}")
+    assert "has the For agents section" in run(root, "doctor").out
