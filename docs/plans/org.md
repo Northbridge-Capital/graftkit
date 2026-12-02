@@ -140,12 +140,86 @@ When `organisation` is set, the generated `graftkit` skill gains one line: for a
 another repository, run `graftkit org map --json`, then `graftkit org search`. Agents load the map
 only when a task reaches beyond the repository.
 
+## Code requirements
+
+Every pull request follows the org code rules, as `CONTRIBUTING.md` states them. The ones this
+work touches most:
+
+**Design**
+
+1. **Root cause:** restructure the problem; never wrap or shim a symptom.
+2. **Lean:** no dead code, no options kept "just in case"; an option with one value is a constant.
+3. **Single source of truth:** nothing in two places. The map reads the generated skill for
+   commands, Terraform-set GitHub metadata for descriptions, and `Permission` is one `Literal`.
+4. **Reuse without speculation:** no hooks or parameters without a consumer.
+5. **Docs move with the code:** in the same pull request, with trade-offs recorded at the site.
+
+**Structure**
+
+- GitHub access gains a second consumer, so it moves out of `skills/` into a module named for
+  what it does: `_core/github.py` (`Fetcher`, `GitHubCLI`, the archive cache), in pull request 1.
+- The commands follow the core's own layout: `_core/commands/org.py` declares and renders;
+  `_core/workflows/org.py` does the work and returns reports, never prints.
+- One name per concept: `organisation` everywhere (setting, field, prose); no `utils.py`.
+- Tests mirror the source: `tests/_core/test_github.py`, `tests/_core/workflows/test_org.py`;
+  shared builders go in `tests/builders.py`.
+
+**Models and types**
+
+- Every data-holding class is a pydantic model: value objects subclass `FrozenModel`; changes go
+  through `replaced()`, never `model_copy(update=...)`; no dataclasses.
+- Every field is described in `Field(description=...)`, never in the class docstring.
+- `mypy --strict` passes; no `cast`, `Any` only for genuinely dynamic GitHub JSON (narrowed at
+  the boundary into the models above); validate what GitHub returns and fail loudly.
+
+**Docstrings and comments** (enforced by `tests/test_docstrings.py`)
+
+- Private names (everything in `graftkit._core`): one line, imperative, ending with a period,
+  at most 100 characters, no sections.
+- Public names (`graftkit`, `graftkit.testing`, such as the new `FakeGitHub` method): summary,
+  at most 3 lines of description, then `Parameters`, `Returns`/`Yields`, `Raises` in that order.
+- Module docstrings: a summary and at most 2 lines. No types in docstrings.
+- Comments are one line, only for something obscure (a GitHub API quirk, why the code is
+  unusual); a comment that restates the code is deleted.
+
+**Commands**
+
+- Each command passes the command standard: lowercase hyphenated names, one-sentence help of at
+  most 80 characters, one module per command.
+- Each declares its agent policy (`graftkit.agent = "run"`), and every question has a flag, so
+  `--questions` and `describe --json` describe it fully.
+
+**Tests**
+
+- A behaviour change comes with a test that pins it, in the same commit, through
+  `graftkit.testing.run` with `FakeGitHub`, never a hand-built app or the real `gh`.
+- Test our code, not GitHub's or the libraries'.
+- The `describe --json` and generated-skill snapshots change only on purpose; regenerate them
+  with `UPDATE_SNAPSHOTS=1` and review the diff like code.
+
+**Docs, per pull request**
+
+`docs/requirements.md` (a requirement per behaviour, each naming its test), `docs/design.md`
+(modules, decisions, the no-cache trade-off), `docs/settings.md`, `docs/api.rst` for public
+names, the README, and `CHANGELOG.md` under `[Unreleased]`.
+
+**Verification and process**
+
+- Before every push, CI's exact commands: `ruff check`, `ruff format --check`, `mypy`,
+  `pytest -n 4 --cov --cov-fail-under=95`, the lowest dependencies on Python 3.11, and the
+  strict Sphinx build. Say in the pull request what was and was not verified (for example a real
+  organisation's GitHub API).
+- One branch per pull request from a fresh `origin/main`; commits as `northbridgeops`; no AI
+  co-author trailers or "Generated with" footers.
+- Merge only when every check passed; rerun a cancelled job rather than merge past it.
+- Releases stop at the PyPI gate, with the run's link for the user to approve.
+
 ## Pull requests
 
 Each with pinning tests, docs moving with the code, merged when green; release 0.3.0 at the end.
 
-1. **Settings and discovery:** `organisation`; `Fetcher.organisation_repositories` in
-   `GitHubCLI` and `FakeGitHub`; `org repos`.
+1. **Settings and discovery:** GitHub access moves to `_core/github.py`; `organisation`;
+   `Fetcher.organisation_repositories` in `GitHubCLI` and `FakeGitHub`; `org repos`.
 2. **The map:** the `For agents` parser, the generated skill read back into `CommandEntry`,
    `org map`, and the line in the generated skill.
 3. **Search:** `org search`.
