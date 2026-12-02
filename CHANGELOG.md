@@ -16,6 +16,9 @@ version).
   `--json`, for agents.
 - `graftkit org search QUERY`: GitHub's code search across the organisation's repositories you
   can read (`--repo`, `--limit`, `--json`).
+- `graftkit org clone [--into DIR]` clones every repository you can see that the folder lacks,
+  with the new `git_name` and `git_email` settings as each clone's identity; `graftkit org sync
+  [--into DIR]` fast-forwards every clean clone and says why it skipped the others.
 - The generated `graftkit` skill points agents to `graftkit org map --json`, then
   `graftkit org search`, for anything beyond the repository.
 - `FakeGitHub.add_repository`, `FakeGitHub.organisation_repositories` and
@@ -26,6 +29,8 @@ version).
 
 - GitHub access moved from `graftkit._core.skills.fetch` to `graftkit._core.github` (internal).
 - A missing setting's message no longer suggests an `owner/name` value for every setting.
+- Running git and gh moved from `graftkit._core.skills.publish` to `graftkit._core.process`
+  (internal), now that the org commands use it too.
 
 ## [0.2.0] - 2026-12-01
 

@@ -14,6 +14,7 @@ settings, read from these layers, each overriding the one before:
 |---|---|---|
 | `content_repository` | the content repository (shared skills, bundles, allow-list), `owner/name` | `[skills.sources.shared]` |
 | `organisation` | the GitHub organisation, e.g. `my-org` | the `org` commands |
+| `git_name`, `git_email` | the git identity `org clone` sets on each new clone; unset, a clone keeps git's own | `org clone` (optional) |
 
 ```toml
 # graftkit.toml
@@ -27,6 +28,8 @@ repository:
 ```toml
 # ~/.config/graftkit/config.toml
 organisation = "my-org"
+git_name = "Ada Lovelace"
+git_email = "ada@my-org.example"
 ```
 
 A command that needs a setting nobody gave fails and says how to set it.

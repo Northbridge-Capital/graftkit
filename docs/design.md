@@ -32,6 +32,7 @@ conformance    the command standard, for the core and every extension
 agent          the agent policy annotation
 github         GitHub through gh: releases, archives, an organisation's repositories, code search
 readme         the README's For agents section, which the map shows
+process        running git and gh, failing with the command and its message
 extension      loading extensions from entry points; Extension.from_package
 config, settings, root, identity, patterns, models
                graftkit.toml, the settings layers, the root, the names, the formats

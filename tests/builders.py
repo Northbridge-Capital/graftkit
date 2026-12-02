@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TypedDict
@@ -19,6 +20,13 @@ CORE = f'[cli]\ncore = "{__version__}"\n'
 """A root pinning the running core, so nothing delegates."""
 
 GENERATED_SKILL_FILE = Path(".agents/skills/graftkit/SKILL.md")
+
+
+def git(*args: str, cwd: Path) -> str:
+    """Run git in a folder and return its output; fail the test if it fails."""
+    return subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout
 
 
 def skills_root(*harnesses: str) -> str:
