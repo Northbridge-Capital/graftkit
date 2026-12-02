@@ -10,7 +10,8 @@ version).
 ### Added
 
 - `graftkit org repos`: the repositories of your GitHub organisation that your `gh` login can
-  see, with your access to each (`--json` for agents), and the `organisation` setting.
+  see, with your access to each and its default branch (`--json` for agents), and the
+  `organisation` setting.
 - `graftkit org map`: what each repository of the organisation offers others (its README's
   `## For agents` section) and its commands (from its generated skill), for people and, with
   `--json`, for agents.
@@ -18,7 +19,8 @@ version).
   can read (`--repo`, `--limit`, `--json`).
 - `graftkit org clone [--into DIR]` clones every repository you can see that the folder lacks,
   with the new `git_name` and `git_email` settings as each clone's identity; `graftkit org sync
-  [--into DIR]` fast-forwards every clean clone and says why it skipped the others.
+  [--into DIR]` fast-forwards every clean clone of the repository on its default branch and says
+  why it skipped the others.
 - The generated `graftkit` skill points agents to `graftkit org map --json`, then
   `graftkit org search`, for anything beyond the repository.
 - `graftkit config`: asks for every setting and writes your user config (or, with `--root`, the

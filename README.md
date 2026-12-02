@@ -141,7 +141,7 @@ graftkit org map            # what each repository offers others, and its comman
 graftkit org map --json     # the same, for agents
 graftkit org search "def deploy" --repo tools --limit 10   # code you can read, via GitHub's search
 graftkit org clone --into ~/code/my-org   # clone what you can see that is missing
-graftkit org sync --into ~/code/my-org    # fast-forward every clean clone; says why it skipped any
+graftkit org sync --into ~/code/my-org    # fast-forward clean clones; says why it skipped any
 ```
 
 With `git_name` and `git_email` set, every new clone gets that git identity, for example your

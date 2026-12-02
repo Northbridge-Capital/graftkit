@@ -21,6 +21,7 @@ from pydantic import ConfigDict, Field, TypeAdapter, ValidationError
 from graftkit._core.errors import one_line
 from graftkit._core.identity import env_var, user_folder
 from graftkit._core.models import FrozenModel
+from graftkit._core.patterns import REPOSITORY_NAME
 from graftkit._core.readme import README_FILE
 from graftkit._core.skills.generate import GENERATED_SKILL_FILE
 
@@ -42,7 +43,7 @@ Permission = Literal["ADMIN", "MAINTAIN", "WRITE", "TRIAGE", "READ"]
 
 # Aliases give GitHub's fields the models' names; ``HEAD:path`` is null for a missing file.
 _REPOSITORIES_QUERY = f"""
-query($organisation: String!, $cursor: String) {{
+query($organisation: String!, $cursor: String, $files: Boolean!) {{
   organization(login: $organisation) {{
     repositories(first: 100, after: $cursor, orderBy: {{field: NAME, direction: ASC}}) {{
       page: pageInfo {{ more: hasNextPage, cursor: endCursor }}
@@ -52,9 +53,9 @@ query($organisation: String!, $cursor: String) {{
         archived: isArchived
         permission: viewerPermission
         topics: repositoryTopics(first: 20) {{ nodes {{ topic {{ name }} }} }}
-        head: defaultBranchRef {{ target {{ commit: oid }} }}
-        readme: object(expression: "HEAD:{README_FILE}") {{ ...text }}
-        skill: object(expression: "HEAD:{GENERATED_SKILL_FILE}") {{ ...text }}
+        head: defaultBranchRef {{ branch: name, target {{ commit: oid }} }}
+        readme: object(expression: "HEAD:{README_FILE}") @include(if: $files) {{ ...text }}
+        skill: object(expression: "HEAD:{GENERATED_SKILL_FILE}") @include(if: $files) {{ ...text }}
       }}
     }}
   }}
@@ -67,13 +68,16 @@ fragment text on Blob {{ text, truncated: isTruncated }}
 class Repository(FrozenModel):
     """One repository of an organisation, as the person asking can see it."""
 
-    name: str = Field(description="The repository's name, without the organisation.")
+    name: str = Field(
+        pattern=REPOSITORY_NAME, description="The repository's name, without the organisation."
+    )
     description: str = Field(description="GitHub's description of it; empty when it has none.")
     topics: tuple[str, ...] = Field(description="Its GitHub topics.")
     permission: Permission | None = Field(
         description="The person's access to it, or None when GitHub does not say."
     )
     archived: bool = Field(description="Whether it is archived.")
+    branch: str | None = Field(description="Its default branch, or None for an empty repository.")
     commit: str | None = Field(
         description="Its default branch's head, or None for an empty repository."
     )
@@ -82,8 +86,10 @@ class Repository(FrozenModel):
 class RepositorySnapshot(Repository):
     """A repository with the files graftkit reads from it at its head."""
 
-    readme: str | None = Field(description="Its README at the head, if it has one.")
-    skill: str | None = Field(description="Its generated graftkit skill at the head, if any.")
+    readme: str | None = Field(description="Its README at the head, if it has one and was read.")
+    skill: str | None = Field(
+        description="Its generated graftkit skill at the head, if it has one and was read."
+    )
 
 
 class CodeMatch(FrozenModel):
@@ -113,8 +119,11 @@ class Fetcher(Protocol):
         """Return the files under the given folders (or the given files) at a commit."""
         ...
 
-    def organisation_repositories(self, organisation: str) -> tuple[RepositorySnapshot, ...]:
-        """Return every repository of an organisation the caller can read, by name."""
+    # Only the map reads the files, so the other commands neither fetch them nor fail on them.
+    def organisation_repositories(
+        self, organisation: str, *, files: bool
+    ) -> tuple[RepositorySnapshot, ...]:
+        """Return every repository of an organisation the caller can read, with ``files`` read."""
         ...
 
     def search_code(
@@ -163,12 +172,14 @@ class GitHubCLI:
         return select_files(self._archives[key], folders)
 
     # Sequential pages: one query per 100 repositories is quick at an organisation's size.
-    def organisation_repositories(self, organisation: str) -> tuple[RepositorySnapshot, ...]:
-        """Return every repository of an organisation the caller can read, by name."""
+    def organisation_repositories(
+        self, organisation: str, *, files: bool
+    ) -> tuple[RepositorySnapshot, ...]:
+        """Return every repository of an organisation the caller can read, with ``files`` read."""
         found: list[RepositorySnapshot] = []
         cursor: str | None = None
         while True:
-            variables = ["-f", f"organisation={organisation}"]
+            variables = ["-f", f"organisation={organisation}", "-F", f"files={str(files).lower()}"]
             if cursor is not None:
                 variables += ["-f", f"cursor={cursor}"]
             raw = self._gh("api", "graphql", "-f", f"query={_REPOSITORIES_QUERY}", *variables)
@@ -176,6 +187,10 @@ class GitHubCLI:
             found += [node.snapshot() for node in page.nodes]
             if not page.page.more:
                 return tuple(found)
+            if page.page.cursor is None:
+                raise CliError(
+                    f"GitHub said more of {organisation}'s repositories follow, but not where."
+                )
             cursor = page.page.cursor
 
     def search_code(
@@ -307,21 +322,24 @@ class _Target(FrozenModel):
 class _Head(FrozenModel):
     """A repository's default branch."""
 
+    branch: str = Field(description="Its name.")
     target: _Target = Field(description="Its head.")
 
 
 class _Node(FrozenModel):
     """One repository as GraphQL returns it."""
 
-    name: str = Field(description="The repository's name.")
+    name: str = Field(pattern=REPOSITORY_NAME, description="The repository's name.")
     description: str | None = Field(description="Its description, if any.")
     archived: bool = Field(description="Whether it is archived.")
     permission: Permission | None = Field(description="The caller's access.")
     topics: _Topics = Field(description="Its topics.")
     head: _Head | None = Field(description="Its default branch, None when empty.")
     # A folder at the path matches no fragment and comes back as ``{}``: no text.
-    readme: _Blob | None = Field(description="Its README, if any.")
-    skill: _Blob | None = Field(description="Its generated skill, if any.")
+    readme: _Blob | None = Field(default=None, description="Its README, if any and asked for.")
+    skill: _Blob | None = Field(
+        default=None, description="Its generated skill, if any and asked for."
+    )
 
     def snapshot(self) -> RepositorySnapshot:
         """Return the repository as the rest of graftkit sees it."""
@@ -331,6 +349,7 @@ class _Node(FrozenModel):
             topics=tuple(node.topic.name for node in self.topics.nodes),
             permission=self.permission,
             archived=self.archived,
+            branch=self.head.branch if self.head else None,
             commit=self.head.target.commit if self.head else None,
             readme=self._text(self.readme, README_FILE),
             skill=self._text(self.skill, GENERATED_SKILL_FILE),
