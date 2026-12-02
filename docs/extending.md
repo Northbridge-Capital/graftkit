@@ -58,8 +58,8 @@ in every extension:
 
 - Names are lowercase words joined by single hyphens. A module `deploy_bundle.py` defines the
   command `deploy-bundle`.
-- Top-level names avoid the core's: `describe`, `doctor`, `extension`, `help`, `init`, `org`,
-  `skills`.
+- Top-level names avoid the core's: `config`, `describe`, `doctor`, `extension`, `help`, `init`,
+  `org`, `skills`.
 - Every help text (commands, options, questions) is one sentence: it starts with a capital
   letter or a backtick, ends with a period, and fits in 80 characters.
 - `graftkit.*` annotations are known ones with valid values (see below).

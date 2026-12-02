@@ -21,6 +21,9 @@ version).
   [--into DIR]` fast-forwards every clean clone and says why it skipped the others.
 - The generated `graftkit` skill points agents to `graftkit org map --json`, then
   `graftkit org search`, for anything beyond the repository.
+- `graftkit config`: asks for every setting and writes your user config (or, with `--root`, the
+  root's `[settings]`), keeping comments; `graftkit config show` lists each setting, its value and
+  the layer it comes from (`--json` for agents); `graftkit config unset NAME [--root]` removes one.
 - `FakeGitHub.add_repository`, `FakeGitHub.organisation_repositories` and
   `FakeGitHub.search_code`, so extensions can test against an organisation in memory; a
   repository's files are those of the commit last published to it.
@@ -28,7 +31,10 @@ version).
 ### Changed
 
 - GitHub access moved from `graftkit._core.skills.fetch` to `graftkit._core.github` (internal).
-- A missing setting's message no longer suggests an `owner/name` value for every setting.
+- A missing setting's message no longer suggests an `owner/name` value for every setting, and
+  points to `graftkit config`.
+- `graftkit init` asks for the content repository with the question `graftkit config` derives
+  from the setting, so its help is the setting's own description.
 - `skills promote` and `skills update --pr` check your access to the target repository first: below
   `WRITE` they fail before cloning, branching or editing anything, and say which repository and
   what access is needed.

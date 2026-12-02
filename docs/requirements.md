@@ -59,6 +59,14 @@ and the repository's own. People, CI and AI agents use the same commands.
 | F21 | Opening a pull request (`skills promote`, `skills update --pr`) first asks GitHub for the person's access to the target repository and, below `WRITE`, fails before anything is cloned, branched or edited, naming the repository and the access needed. | `test_proposing_without_write_access_fails_before_anything_is_written`, `test_write_access_or_more_may_propose`, `test_an_access_answer_that_does_not_parse_fails_loudly` |
 | F22 | `doctor` warns, without failing, when a root's README lacks the `## For agents` section or its three bullets (`Provides`, `Concepts`, `Entry points`, in that order and nothing else). | `test_doctor_warns_about_a_readme_without_the_for_agents_section`, `test_a_readme_that_departs_from_the_convention_says_how`, `test_a_readme_with_the_three_bullets_follows_the_convention` |
 
+### Settings
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| F23 | `config` asks one question per setting, derived from the `Settings` model (help from the field's description, the model as the validator), and writes the answers that change something to the user config, or with `--root` to the root's `[settings]`, keeping comments and layout. Each question defaults to the value in the layer being written; an invalid value is refused and nothing is written. | `test_every_setting_is_asked_from_its_field`, `test_config_writes_the_user_config_and_keeps_its_comments`, `test_config_with_root_writes_the_root_s_settings`, `test_each_question_defaults_to_the_value_in_the_layer_written`, `test_config_refuses_a_value_the_setting_does_not_allow` |
+| F24 | `config show` reports every setting, its value and the layer it came from, by the same code that merges the layers; `config` says when a later layer still overrides a value it wrote. | `test_show_says_which_layer_each_value_comes_from`, `test_config_says_when_a_later_layer_still_overrides`, `test_layers_override_in_order` |
+| F25 | `config unset` removes a value from one layer, and says when it was not set there; a missing setting's error points to `config`. | `test_unset_removes_a_value_from_one_layer`, `test_require_says_how_to_set_it` |
+
 ## Non-functional requirements
 
 | ID | Requirement | Verified by |

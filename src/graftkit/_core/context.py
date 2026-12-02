@@ -51,7 +51,7 @@ class Context(FrozenModel):
         )
         if root is None:
             try:
-                return base.replaced(settings=load_settings())
+                return base.replaced(settings=load_settings().settings)
             except CliError as error:
                 return base.replaced(problems=(str(error),))
         try:

@@ -27,9 +27,9 @@ def bare(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 def test_layers_override_in_order(
     bare: Path, monkeypatch: pytest.MonkeyPatch, graftkit_root: Callable[[str], Path]
 ) -> None:
-    assert load_settings() == Settings()
+    assert load_settings().settings == Settings()
     _ = bare.write_text('content_repository = "user/skills"\n')
-    assert load_settings().content_repository == "user/skills"
+    assert load_settings().settings.content_repository == "user/skills"
     root = graftkit_root(CORE + '[settings]\ncontent_repository = "repo/skills"\n')
     assert Repo.load(root).settings.content_repository == "repo/skills"
     monkeypatch.setenv("GRAFTKIT_CONTENT_REPOSITORY", "env/skills")
@@ -38,7 +38,7 @@ def test_layers_override_in_order(
 
 @pytest.mark.usefixtures("bare")
 def test_require_says_how_to_set_it() -> None:
-    with pytest.raises(CliError, match=r"GRAFTKIT_CONTENT_REPOSITORY"):
+    with pytest.raises(CliError, match=r"GRAFTKIT_CONTENT_REPOSITORY; `graftkit config` asks"):
         _ = Settings().require("content_repository")
     assert Settings(content_repository="a/b").require("content_repository") == "a/b"
 

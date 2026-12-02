@@ -38,10 +38,12 @@ def test_describe_json_lists_core_and_extension_commands(
     assert document["extension"] == "fake"
     by_command = {entry["command"]: entry for entry in document["commands"]}
     commands = list(by_command)
-    assert commands[:3] == [
+    assert commands[:5] == [
+        "graftkit config",
+        "graftkit config show",
+        "graftkit config unset",
         "graftkit describe",
         "graftkit doctor",
-        "graftkit extension new",
     ]
     assert commands[-2:] == ["graftkit hello", "graftkit group leaf"]
     assert {"graftkit skills sync", "graftkit skills new"} <= set(commands)

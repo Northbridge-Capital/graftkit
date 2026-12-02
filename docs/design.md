@@ -66,6 +66,9 @@ testing/       public test helpers and the pytest plugin
   hash in `vendors.lock`, so a moved tag or a changed skill fails before anything is written.
 - **The lock is JSON**, written by the tool and never edited by hand; tags are labels, the
   commit and the content hashes are the truth.
+- **Settings questions derive from the `Settings` model:** the field's description is the help
+  and the model is the validator, so a new setting is one field. `load_settings` returns each
+  value's layer with the settings, so `config show` reads the layering instead of redoing it.
 - **Role is GitHub access.** The `org` commands work from the person's own `gh` login, so they
   see only what that login can read, and report the person's access to each repository.
   Permissions stay where they are managed (for Northbridge, Terraform); graftkit keeps no
