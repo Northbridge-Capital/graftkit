@@ -27,8 +27,9 @@ against the **lowest** dependency versions that `pyproject.toml` allows, and a b
 - **GitHub is faked.** `graftkit.testing.FakeGitHub` holds releases in memory; pass it as
   `run(..., github=...)`. `tests/builders.py` holds the shared builders (roots, content and
   vendor releases, extensions, `FakePublisher`), and `OfflineFetcher` fails a test that should
-  not go online. The real `gh` and `git` calls are tested in `tests/_core/test_github.py`
-  and `tests/_core/skills/test_publish.py` against a fake `gh` and a local repository.
+  not go online. The real `gh` and `git` calls are tested in `tests/_core/test_github.py`,
+  `tests/_core/skills/test_publish.py` and `tests/_core/workflows/test_org.py` against a fake
+  `gh` and local repositories.
 - **Run commands the way the CLI does:** `graftkit.testing.run` (or the launcher's `run_here`),
   never a hand-built app, so a test exercises the same path a user does.
 - **Every test runs isolated:** the `graftkit_root` fixture keeps the developer's root, user

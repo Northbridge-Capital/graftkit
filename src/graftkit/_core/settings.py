@@ -16,7 +16,7 @@ from pydantic import Field, ValidationError
 from graftkit._core.errors import one_line
 from graftkit._core.identity import CONFIG_FILE, env_var, user_folder
 from graftkit._core.models import FrozenModel
-from graftkit._core.patterns import ORGANISATION, REPOSITORY
+from graftkit._core.patterns import EMAIL, ORGANISATION, REPOSITORY
 
 CONFIG_ENV = env_var("CONFIG")
 
@@ -33,6 +33,16 @@ class Settings(FrozenModel):
         default=None,
         pattern=ORGANISATION,
         description="The GitHub organisation the ``org`` commands work across.",
+    )
+    git_name: str | None = Field(
+        default=None,
+        min_length=1,
+        description="The git author name ``org clone`` sets on each clone; default git's own.",
+    )
+    git_email: str | None = Field(
+        default=None,
+        pattern=EMAIL,
+        description="The git author email ``org clone`` sets on each clone; default git's own.",
     )
 
     def require(self, name: str) -> str:

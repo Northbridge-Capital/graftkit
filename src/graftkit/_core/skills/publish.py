@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import shutil
-import subprocess
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -12,9 +10,7 @@ from typing import Protocol, runtime_checkable
 
 from cli_interview_kit import CliError
 
-from graftkit._core.github import GH_INSTALL
-
-_TIMEOUT_SECONDS = 600  # a clone or push of a large repository can take minutes
+from graftkit._core.process import run_program
 
 
 # Runtime-checkable because ``Context`` holds one: pydantic validates the field with isinstance.
@@ -44,10 +40,10 @@ class GhPublisher:
         """Clone a repository, apply a change on a new branch, push it and open a pull request."""
         with tempfile.TemporaryDirectory(prefix="graftkit-") as folder:
             clone = Path(folder) / "repository"
-            _ = _run("gh", "repo", "clone", repository, str(clone), "--", "--depth", "1")
-            _ = _run("git", "switch", "-c", branch, cwd=clone)
+            _ = run_program("gh", "repo", "clone", repository, str(clone), "--", "--depth", "1")
+            _ = run_program("git", "switch", "-c", branch, cwd=clone)
             change(clone)
-            _ = _run("git", "add", "-A", cwd=clone)
+            _ = run_program("git", "add", "-A", cwd=clone)
             return self._commit_push_open(clone, repository, branch, title, body)
 
     def propose_here(
@@ -55,13 +51,13 @@ class GhPublisher:
     ) -> str:
         """Apply a change in the current checkout on a new branch and open a pull request."""
         # Untracked files count whatever git's config says, so a rollback's `git clean` spares them.
-        if _run("git", "status", "--porcelain", "--untracked-files=all", cwd=root).strip():
+        if run_program("git", "status", "--porcelain", "--untracked-files=all", cwd=root).strip():
             raise CliError("The checkout has uncommitted changes; commit or stash them first.")
-        original = _run("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=root).strip()
-        _ = _run("git", "switch", "-c", branch, cwd=root)
+        original = run_program("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=root).strip()
+        _ = run_program("git", "switch", "-c", branch, cwd=root)
         try:
             apply()
-            _ = _run("git", "add", "-A", cwd=root)
+            _ = run_program("git", "add", "-A", cwd=root)
             return self._commit_push_open(root, None, branch, title, body)
         except (CliError, OSError):
             _restore(root, original, branch)
@@ -71,10 +67,10 @@ class GhPublisher:
         self, folder: Path, repository: str | None, branch: str, title: str, body: str
     ) -> str:
         """Commit what is staged, push the branch and open a pull request."""
-        _ = _run("git", "commit", "-m", title, cwd=folder)
-        _ = _run("git", "push", "-u", "origin", branch, cwd=folder)
+        _ = run_program("git", "commit", "-m", title, cwd=folder)
+        _ = run_program("git", "push", "-u", "origin", branch, cwd=folder)
         target = ["--repo", repository] if repository else []
-        url = _run(
+        url = run_program(
             "gh",
             "pr",
             "create",
@@ -100,27 +96,4 @@ def _restore(root: Path, original: str, branch: str) -> None:
         ("branch", "-q", "-D", branch),
     ):
         with contextlib.suppress(CliError):
-            _ = _run("git", *args, cwd=root)
-
-
-def _run(program: str, *args: str, cwd: Path | None = None) -> str:
-    """Run git or gh, returning its output, or fail with its message."""
-    path = shutil.which(program)
-    if path is None:
-        hint = GH_INSTALL if program == "gh" else "Install git."
-        raise CliError(f"`{program}` is not on the PATH. {hint}")
-    try:
-        result = subprocess.run(  # noqa: S603 -- a resolved path, arguments from code
-            [path, *args],
-            capture_output=True,
-            text=True,
-            check=False,
-            cwd=cwd,
-            timeout=_TIMEOUT_SECONDS,
-        )
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise CliError(f"`{program} {args[0]}` did not run: {error}.") from error
-    if result.returncode != 0:
-        message = (result.stderr or result.stdout).strip() or "no output"
-        raise CliError(f"`{program} {args[0]}` failed: {message}")
-    return result.stdout
+            _ = run_program("git", *args, cwd=root)

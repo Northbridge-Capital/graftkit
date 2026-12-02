@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import json
+import shutil
+import sys
+from pathlib import Path
 
 import pytest
 
 from graftkit._core.skills.generate import generated_skill
 from graftkit._core.workflows.describe import CommandEntry, Description
 from graftkit.testing import FakeGitHub, run
+
+from builders import git
 
 SECTION = "- **Provides:** shared tools.\n- **Concepts:** bundles.\n- **Entry points:** `cli.py`."
 
@@ -158,3 +163,126 @@ def test_search_refuses_an_invalid_option(
     result = run(None, "org", "search", "x", option, value, github=github)
     assert result.code == 2
     assert message in result.err
+
+
+unix_only = pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
+
+
+class Remotes:
+    """A bare remote per repository, a fake ``gh`` that clones them, and a folder for clones."""
+
+    def __init__(self, folder: Path, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.folder = folder
+        self.github = github
+        self.work = folder / "work"
+        gh = folder / "gh"
+        # ``gh repo clone acme/NAME DIR`` clones the local remote NAME.git into DIR.
+        _ = gh.write_text(f'#!/bin/sh\nexec git clone -q "{folder}/${{3#*/}}.git" "$4"\n')
+        gh.chmod(0o755)
+        real = shutil.which
+        monkeypatch.setattr(shutil, "which", lambda n: str(gh) if n == "gh" else real(n))
+        for name, value in (("NAME", "t"), ("EMAIL", "t@example.com")):
+            monkeypatch.setenv(f"GIT_AUTHOR_{name}", value)
+            monkeypatch.setenv(f"GIT_COMMITTER_{name}", value)
+
+    def add(self, name: str) -> None:
+        """Create a repository with one commit, on GitHub and in the fake."""
+        self.github.add_repository("acme", name)
+        _ = self.github.publish(f"acme/{name}", "v1", {"README.md": b"x"})
+        _ = git("init", "-q", "--bare", "-b", "main", f"{name}.git", cwd=self.folder)
+        self.commit(name, "first")
+
+    def commit(self, name: str, text: str) -> None:
+        """Push a commit to a repository's remote from a scratch clone."""
+        scratch = self.folder / "scratch"
+        shutil.rmtree(scratch, ignore_errors=True)
+        _ = git("clone", "-q", str(self.folder / f"{name}.git"), str(scratch), cwd=self.folder)
+        _ = (scratch / "file.txt").write_text(text)
+        _ = git("add", "-A", cwd=scratch)
+        _ = git("commit", "-q", "-m", text, cwd=scratch)
+        _ = git("push", "-q", "origin", "HEAD:main", cwd=scratch)
+
+    def org(self, *args: str) -> str:
+        """Run an org command on the clones folder and return what it reported."""
+        result = run(None, "org", *args, "--into", str(self.work), github=self.github)
+        assert result.code == 0, result.err
+        return result.out + result.err
+
+
+@pytest.fixture
+def remotes(github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Remotes:
+    made = Remotes(tmp_path, github, monkeypatch)
+    for name in ("tools", "site"):
+        made.add(name)
+    return made
+
+
+@unix_only
+def test_clone_adds_what_is_missing_with_the_identity(
+    remotes: Remotes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GRAFTKIT_GIT_NAME", "Ada Bot")
+    monkeypatch.setenv("GRAFTKIT_GIT_EMAIL", "ada@example.com")
+    report = remotes.org("clone")
+    assert "Cloned site" in report
+    assert "Cloned tools" in report
+    assert sorted(path.name for path in remotes.work.iterdir()) == ["site", "tools"]
+    clone = remotes.work / "tools"
+    assert git("config", "user.name", cwd=clone).strip() == "Ada Bot"
+    assert git("config", "--local", "user.email", cwd=clone).strip() == "ada@example.com"
+    assert "Already in" in remotes.org("clone")
+
+
+@unix_only
+def test_clone_keeps_git_s_identity_when_none_is_set(remotes: Remotes) -> None:
+    _ = remotes.org("clone")
+    local = git("config", "--local", "--list", cwd=remotes.work / "tools")
+    assert "user.name" not in local
+    assert "user.email" not in local
+
+
+@unix_only
+def test_sync_fast_forwards_clean_clones_and_says_why_it_skipped_others(
+    remotes: Remotes,
+) -> None:
+    _ = remotes.org("clone")
+    remotes.add("new")
+    remotes.github.add_repository("acme", "empty")
+    (remotes.work / "empty").mkdir()
+    _ = git("init", "-q", cwd=remotes.work / "empty")
+    (remotes.work / "plain").mkdir()
+    remotes.github.add_repository("acme", "plain")
+    _ = remotes.github.publish("acme/plain", "v1", {"README.md": b"x"})
+    remotes.commit("tools", "second")
+    remotes.commit("site", "second")
+    _ = (remotes.work / "site" / "draft.txt").write_text("work in progress")
+    report = remotes.org("sync")
+    assert "Updated tools" in report
+    assert (remotes.work / "tools" / "file.txt").read_text() == "second"
+    assert "Skipped site: local changes" in report
+    assert "Skipped empty: the repository is empty on GitHub" in report
+    assert "Skipped plain: not a git clone" in report
+    assert "Not cloned: new" in report
+    assert "Up to date: tools" in remotes.org("sync")
+
+
+@unix_only
+def test_sync_leaves_a_diverged_clone_alone(remotes: Remotes) -> None:
+    _ = remotes.org("clone")
+    clone = remotes.work / "tools"
+    _ = (clone / "mine.txt").write_text("mine")
+    _ = git("add", "-A", cwd=clone)
+    _ = git("commit", "-q", "-m", "mine", cwd=clone)
+    remotes.commit("tools", "theirs")
+    report = remotes.org("sync")
+    assert "Skipped tools: `git pull` failed:" in report
+    assert (clone / "mine.txt").exists()
+
+
+@unix_only
+def test_a_failed_clone_stops_and_says_why(remotes: Remotes) -> None:
+    shutil.rmtree(remotes.folder / "tools.git")
+    result = run(None, "org", "clone", "--into", str(remotes.work), github=remotes.github)
+    assert result.code == 1
+    assert "`gh repo` failed:" in result.err
+    assert not (remotes.work / "tools").exists()

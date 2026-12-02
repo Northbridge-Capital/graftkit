@@ -24,3 +24,6 @@ REPOSITORY_NAME = f"^{_REPOSITORY_PART}$"
 
 ORGANISATION = r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"
 """A GitHub organisation's login."""
+
+EMAIL = r"^[^@\s]+@[^@\s]+$"
+"""An email address, as git records an author's."""

@@ -321,6 +321,34 @@
       "interview": null
     },
     {
+      "command": "graftkit org clone",
+      "origin": "core",
+      "help": "Clone every repository you can see that the folder lacks.",
+      "agent": "run",
+      "options": [
+        {
+          "flag": "--into",
+          "kind": "value",
+          "help": "The folder that holds the clones; default the current one."
+        }
+      ],
+      "interview": null
+    },
+    {
+      "command": "graftkit org sync",
+      "origin": "core",
+      "help": "Fast-forward every clean clone in the folder.",
+      "agent": "run",
+      "options": [
+        {
+          "flag": "--into",
+          "kind": "value",
+          "help": "The folder that holds the clones; default the current one."
+        }
+      ],
+      "interview": null
+    },
+    {
       "command": "graftkit skills status",
       "origin": "core",
       "help": "Show every skill, where it comes from, and what needs attention.",

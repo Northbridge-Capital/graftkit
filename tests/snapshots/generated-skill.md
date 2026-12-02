@@ -38,6 +38,8 @@ finds the code, in the repositories the user can read.
 | `graftkit org repos` | List the organisation's repositories you can see, and your access. | run | no |
 | `graftkit org map` | Show what each repository offers others, and its commands. | run | no |
 | `graftkit org search` | Search the code of the repositories you can read. | run | no |
+| `graftkit org clone` | Clone every repository you can see that the folder lacks. | run | no |
+| `graftkit org sync` | Fast-forward every clean clone in the folder. | run | no |
 | `graftkit skills status` | Show every skill, where it comes from, and what needs attention. | run | no |
 | `graftkit skills sync` | Install the sources' skills, link every skill for each harness, validate. | run | no |
 | `graftkit skills update` | Move source versions to their latest release (or --to), then sync. | hand-off | no |
