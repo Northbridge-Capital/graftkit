@@ -113,9 +113,12 @@ say. Write it as exactly three labelled bullets:
 | `graftkit_root(config)` | a temporary root holding that `graftkit.toml` |
 | `graftkit_run(root, *args, extension=...)` | runs the CLI in-process; returns `Result(code, out, err)` |
 | `fake_github` | a fresh in-memory GitHub; pass it as `graftkit_run(..., github=fake_github)` |
+| `fake_git` | a fresh in-memory git: clones and pull requests; pass it as `git=fake_git` |
 
 `assert_conformant(EXTENSION, root)` fails with every violation of the standard. Pass
 `extension=EXTENSION` to `graftkit_run` to test commands before the package is installed.
+`FakeGit` records every clone (`clones`) and pull request (`opened`); change a clone's state,
+such as `clean=False`, to test what a command does with it, without running git.
 
 ## The public API
 
@@ -127,6 +130,6 @@ in the changelog.
 
 ## GitHub access
 
-The CLI reaches GitHub only through the GitHub CLI (`gh api`), and never reads or stores a token.
+The CLI reaches GitHub only through the GitHub CLI (`gh`), and never reads or stores a token.
 On a workstation, `gh auth login` once; in CI, set `GH_TOKEN`. `graftkit doctor` checks that
 `gh` is installed and logged in.

@@ -9,9 +9,9 @@ from pathlib import Path
 from cli_interview_kit import CliError
 from pydantic import Field
 
+from graftkit._core.git import Git
 from graftkit._core.github import CodeMatch, Fetcher, Repository, RepositorySnapshot
 from graftkit._core.models import FrozenModel
-from graftkit._core.process import run_program
 from graftkit._core.readme import for_agents
 from graftkit._core.settings import Settings
 from graftkit._core.skills.generate import SkillCommand, skill_commands
@@ -89,12 +89,12 @@ def search(
     return github.search_code(organisation, query, repository, limit or SEARCH_LIMIT)
 
 
-def clone(settings: Settings, github: Fetcher, into: Path, step: Step) -> CloneReport:
+def clone(settings: Settings, github: Fetcher, git: Git, into: Path, step: Step) -> CloneReport:
     """Clone every visible, non-archived repository missing from a folder, with the identity."""
     organisation = settings.require("organisation")
     identity = {"user.name": settings.git_name, "user.email": settings.git_email}
     # Set by the clone itself, so a clone never exists without the identity.
-    config = [f"--config={key}={value}" for key, value in identity.items() if value is not None]
+    config = {key: value for key, value in identity.items() if value is not None}
     active = _active(settings, github)
     cloned: list[str] = []
     present: list[str] = []
@@ -104,13 +104,12 @@ def clone(settings: Settings, github: Fetcher, into: Path, step: Step) -> CloneR
         if folder.exists():
             present.append(repository.name)
             continue
-        source = f"{organisation}/{repository.name}"
-        _ = run_program("gh", "repo", "clone", source, str(folder), "--", *config)
+        git.clone(f"{organisation}/{repository.name}", folder, config)
         cloned.append(repository.name)
     return CloneReport(cloned=tuple(cloned), present=tuple(present))
 
 
-def sync(settings: Settings, github: Fetcher, into: Path, step: Step) -> SyncReport:
+def sync(settings: Settings, github: Fetcher, git: Git, into: Path, step: Step) -> SyncReport:
     """Fast-forward every clean clone in a folder; report the ones left alone, and why."""
     organisation = settings.require("organisation")
     active = _active(settings, github)
@@ -125,7 +124,9 @@ def sync(settings: Settings, github: Fetcher, into: Path, step: Step) -> SyncRep
             missing.append(repository.name)
             continue
         try:
-            moved = _fast_forward(folder, f"{organisation}/{repository.name}", repository.branch)
+            moved = _fast_forward(
+                git, folder, f"{organisation}/{repository.name}", repository.branch
+            )
         except CliError as error:
             skipped.append(Skipped(name=repository.name, reason=" ".join(str(error).split())))
             continue
@@ -145,28 +146,24 @@ def _active(
     return tuple(r for r in repositories(settings, github, files=files) if not r.archived)
 
 
-def _fast_forward(folder: Path, source: str, branch: str | None) -> bool:
+def _fast_forward(git: Git, folder: Path, source: str, branch: str | None) -> bool:
     """Fast-forward a clean clone of ``owner/name`` on its default branch, or fail with why not."""
     if not (folder / ".git").exists():
         raise CliError("not a git clone")
     if branch is None:
         raise CliError("the repository is empty on GitHub")
-    try:
-        # As configured: ``git remote get-url`` would rewrite it by any ``insteadOf``.
-        origin = run_program("git", "config", "--get", "remote.origin.url", cwd=folder).strip()
-    except CliError as error:
-        raise CliError("it has no origin") from error
+    origin = git.origin(folder)
+    if origin is None:
+        raise CliError("it has no origin")
     # Any URL form ending in ``owner/name``: https, ssh, with or without ``.git``.
     if not re.search(rf"[:/]{re.escape(source)}(\.git)?/?$", origin, re.IGNORECASE):
         raise CliError(f"its origin is {origin}, not {source}")
-    if run_program("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=folder).strip() != branch:
+    if git.branch(folder) != branch:
         raise CliError(f"not on {branch}")
     # Untracked files count too, so a pull never mixes into work in progress.
-    if run_program("git", "status", "--porcelain", "--untracked-files=all", cwd=folder).strip():
+    if not git.is_clean(folder):
         raise CliError("local changes")
-    before = run_program("git", "rev-parse", "HEAD", cwd=folder)
-    _ = run_program("git", "pull", "--ff-only", "--quiet", cwd=folder)
-    return run_program("git", "rev-parse", "HEAD", cwd=folder) != before
+    return git.fast_forward(folder)
 
 
 def _entry(repository: RepositorySnapshot) -> RepositoryEntry:

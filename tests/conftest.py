@@ -9,9 +9,10 @@ from pathlib import Path
 
 import pytest
 
+from graftkit._core import context
 from graftkit._core.extension import ENTRY_POINT_GROUP
 
-from builders import CONTENT_REPOSITORY
+from builders import CONTENT_REPOSITORY, GIT_IDENTITY, OfflineFetcher, OfflineGit
 
 pytest_plugins = ["graftkit.testing.plugin"]
 
@@ -67,6 +68,11 @@ def _clean_env(graftkit_root: object, monkeypatch: pytest.MonkeyPatch) -> None:
     # The launcher honours uv's own variable for where a root's environment lives.
     monkeypatch.delenv("UV_PROJECT_ENVIRONMENT", raising=False)
     monkeypatch.setenv("GRAFTKIT_CONTENT_REPOSITORY", CONTENT_REPOSITORY)
+    # A test that passes no ``github=`` or ``git=`` fails instead of reaching the real ones.
+    monkeypatch.setattr(context, "GitHubCLI", OfflineFetcher)
+    monkeypatch.setattr(context, "GitCLI", OfflineGit)
+    for name, value in GIT_IDENTITY.items():
+        monkeypatch.setenv(name, value)
 
 
 @pytest.fixture

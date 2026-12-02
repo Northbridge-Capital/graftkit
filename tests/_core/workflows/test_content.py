@@ -9,12 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from graftkit.testing import FakeGitHub, run
+from graftkit.testing import FakeGit, FakeGitHub, run
 
 from builders import (
     CORE,
     VENDOR_REPO,
-    FakePublisher,
     manifest,
     skill_hash,
     skill_md,
@@ -104,26 +103,23 @@ def test_promote_a_local_skill(tmp_path: Path, graftkit_root: Callable[[str], Pa
         run(root, "skills", "new", "--name", "add-scraper", "--description", "D.", "--yes").code
         == 0
     )
-    publisher = FakePublisher(content)
+    git = FakeGit()
+    git.content = content
     result = run(
-        root,
-        "skills",
-        "promote",
-        "add-scraper",
-        "--bundle",
-        "data",
-        publisher=publisher,
-        github=github,
+        root, "skills", "promote", "add-scraper", "--bundle", "data", git=git, github=github
     )
     assert result.code == 0, result.err
-    assert publisher.opened == [
-        ("example/agent-skills", "promote/add-scraper", "Add the shared skill add-scraper")
-    ]
+    [opened] = git.opened
+    assert (opened.target, opened.branch, opened.title) == (
+        "example/agent-skills",
+        "promote/add-scraper",
+        "Add the shared skill add-scraper",
+    )
     assert (content / "skills" / "add-scraper" / "SKILL.md").is_file()
     assert tomllib.loads((content / "bundles.toml").read_text())["bundles"]["data"] == {
         "skills": ["add-scraper"]
     }
-    again = run(root, "skills", "promote", "add-scraper", publisher=publisher, github=github)
+    again = run(root, "skills", "promote", "add-scraper", git=git, github=github)
     assert again.code == 1
     assert "already has a shared skill" in again.err
 
@@ -135,21 +131,15 @@ def test_promote_a_vendor_skill(tmp_path: Path, graftkit_root: Callable[[str], P
         tmp_path / "content", '[bundles.common]\nskills = ["git-commit"]\n', vendors
     )
     root = graftkit_root(skills_root("claude"))
-    publisher = FakePublisher(content)
+    git = FakeGit()
+    git.content = content
     result = run(
-        root,
-        "skills",
-        "promote",
-        "acme/beta",
-        "--bundle",
-        "common",
-        publisher=publisher,
-        github=github,
+        root, "skills", "promote", "acme/beta", "--bundle", "common", git=git, github=github
     )
     assert result.code == 0, result.err
     assert 'version = "v2"' in (content / "vendors.toml").read_text()
-    assert "through the `common` bundle." in publisher.bodies[-1]
-    assert "skills add" not in publisher.bodies[-1]
+    assert "through the `common` bundle." in git.opened[-1].body
+    assert "skills add" not in git.opened[-1].body
     lock = json.loads((content / "vendors.lock").read_text())
     assert set(lock["vendors"]["acme"]["skills"]) == {"beta"}
     for args, message in [
@@ -158,7 +148,7 @@ def test_promote_a_vendor_skill(tmp_path: Path, graftkit_root: Callable[[str], P
         (("acme/beta", "--bundle", "common"), "already has `acme/beta`"),
         (("nope",), "has no skill `nope`"),
     ]:
-        result = run(root, "skills", "promote", *args, publisher=publisher, github=github)
+        result = run(root, "skills", "promote", *args, git=git, github=github)
         assert result.code == 1, args
         assert message in result.err
 
@@ -172,7 +162,7 @@ def test_promote_refuses_managed_skills_and_outside_roots(
         + '\n[skills.sources.shared]\nversion = "v1.0.0"\nbundles = ["common"]\n'
     )
     assert run(root, "skills", "sync", github=github).code == 0
-    result = run(root, "skills", "promote", "alpha", publisher=FakePublisher(), github=github)
+    result = run(root, "skills", "promote", "alpha", git=FakeGit(), github=github)
     assert result.code == 1
     assert "comes from `acme`" in result.err
     assert run(None, "skills", "promote", "x").code == 1

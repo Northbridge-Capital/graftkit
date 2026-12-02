@@ -2,22 +2,22 @@
 
 from __future__ import annotations
 
-import shutil
-import subprocess
 from pathlib import Path
 from typing import Literal
 
+from cli_interview_kit import CliError
 from pydantic import Field
 
 from graftkit._core.conformance import check_extension
 from graftkit._core.context import Context
-from graftkit._core.github import GH_INSTALL
 from graftkit._core.identity import CONFIG_FILE
 from graftkit._core.models import FrozenModel
+from graftkit._core.process import ProgramUnavailable, run_program
 from graftkit._core.readme import README_FILE, convention_problem
 
 Result = Literal["ok", "warning", "failed"]
 """A check's outcome; a warning is reported but does not fail ``doctor``."""
+_CHECK_SECONDS = 20.0  # a check must not hold up ``doctor`` like a clone may
 
 
 class Check(FrozenModel):
@@ -31,41 +31,30 @@ class Check(FrozenModel):
 def run_checks(context: Context) -> list[Check]:
     """Check the tools the CLI needs and the root it runs in."""
     return [
-        check_tool("uv", "Install it from https://docs.astral.sh/uv/."),
-        check_tool("git", "Install git."),
+        check_tool("uv"),
+        check_tool("git"),
         check_github(),
         *_root_checks(context),
         *([_readme_check(context.root)] if context.root else []),
     ]
 
 
-def check_tool(name: str, fix: str) -> Check:
-    """Check that a program is on the PATH and report its version."""
-    path = shutil.which(name)
-    if path is None:
-        return Check(name=name, result="failed", detail=f"Not on the PATH. {fix}")
+def check_tool(name: str) -> Check:
+    """Check that a program is on the PATH and runs, and report its version."""
     try:
-        result = subprocess.run(  # noqa: S603 -- a resolved path, fixed arguments
-            [path, "--version"], capture_output=True, text=True, check=False, timeout=10
-        )
-    except (OSError, subprocess.TimeoutExpired) as error:
-        return Check(name=name, result="failed", detail=f"{path} does not run: {error}.")
-    outcome: Result = "ok" if result.returncode == 0 else "failed"
-    return Check(name=name, result=outcome, detail=result.stdout.strip() or path)
+        version = run_program(name, "--version", timeout=_CHECK_SECONDS)
+    except CliError as error:
+        return Check(name=name, result="failed", detail=str(error))
+    return Check(name=name, result="ok", detail=version.decode(errors="replace").strip() or name)
 
 
 def check_github() -> Check:
     """Check that ``gh`` is installed and logged in: the only way the CLI reaches GitHub."""
-    gh = shutil.which("gh")
-    if gh is None:
-        return Check(name="gh", result="failed", detail=f"Not on the PATH. {GH_INSTALL}")
     try:
-        result = subprocess.run(  # noqa: S603 -- a resolved path, fixed arguments
-            [gh, "auth", "status"], capture_output=True, text=True, check=False, timeout=20
-        )
-    except (OSError, subprocess.TimeoutExpired) as error:
-        return Check(name="gh", result="failed", detail=f"{gh} does not run: {error}.")
-    if result.returncode != 0:
+        _ = run_program("gh", "auth", "status", timeout=_CHECK_SECONDS)
+    except ProgramUnavailable as error:
+        return Check(name="gh", result="failed", detail=str(error))
+    except CliError:
         return Check(name="gh", result="failed", detail="Not logged in; run `gh auth login`.")
     return Check(name="gh", result="ok", detail="logged in")
 

@@ -16,6 +16,7 @@ from tomlkit.items import Table as TomlTable
 
 from graftkit import __version__
 from graftkit._core.config import SHARED, SkillsConfig
+from graftkit._core.git import Git
 from graftkit._core.github import Fetcher
 from graftkit._core.identity import CLI_NAME, CONFIG_FILE, LOCK_FILE
 from graftkit._core.models import FrozenModel
@@ -34,7 +35,6 @@ from graftkit._core.skills.install import (
 )
 from graftkit._core.skills.links import LinkPlan, apply_links, plan_links, skill_names
 from graftkit._core.skills.lock import Lock, fingerprint, load_lock, save_lock
-from graftkit._core.skills.publish import Publisher
 from graftkit._core.skills.resolve import Resolution, load_catalog, resolve
 from graftkit._core.skills.spec import SKILL_FILE, Finding, check_skill
 
@@ -212,7 +212,7 @@ class SkillsWorkflow:
         )
 
     def update(
-        self, source: str | None = None, to: str | None = None, publisher: Publisher | None = None
+        self, source: str | None = None, to: str | None = None, git: Git | None = None
     ) -> UpdateReport:
         """Move source pins to their latest release (or ``to``), then sync."""
         if to and not source:
@@ -236,7 +236,7 @@ class SkillsWorkflow:
             for name, _, tag in moves:
                 child_table(sources, name)["version"] = tag
 
-        if publisher is None:
+        if git is None:
             return UpdateReport(moves=tuple(moves), sync=self._edit_and_sync(change))
         reports: list[SyncReport] = []
 
@@ -245,7 +245,7 @@ class SkillsWorkflow:
             reports.append(self._edit_and_sync(change))
 
         described = ", ".join(f"{name} {old} -> {new}" for name, old, new in moves)
-        url = publisher.propose_here(
+        url = git.propose_here(
             self.repo.root,
             f"{CLI_NAME}/skills-update-{'-'.join(new for _, _, new in moves)}",
             f"Update skills: {described}",

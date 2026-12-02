@@ -3,17 +3,13 @@
 from __future__ import annotations
 
 import json
-import shutil
-import sys
 from pathlib import Path
 
 import pytest
 
 from graftkit._core.skills.generate import generated_skill
 from graftkit._core.workflows.describe import CommandEntry, Description
-from graftkit.testing import FakeGitHub, run
-
-from builders import git
+from graftkit.testing import FakeGit, FakeGitHub, Result, run
 
 SECTION = "- **Provides:** shared tools.\n- **Concepts:** bundles.\n- **Entry points:** `cli.py`."
 
@@ -166,121 +162,87 @@ def test_search_refuses_an_invalid_option(
     assert message in result.err
 
 
-unix_only = pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a shell script")
+class Clones:
+    """A folder for clones, and the fakes ``org clone`` and ``org sync`` work through."""
 
-
-class Remotes:
-    """A bare remote per repository, a fake ``gh`` that clones them, and a folder for clones."""
-
-    def __init__(self, folder: Path, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch) -> None:
-        self.folder = folder
+    def __init__(self, folder: Path, github: FakeGitHub) -> None:
         self.github = github
+        self.git = FakeGit()
         self.work = folder / "work"
-        gh = folder / "gh"
-        # ``gh repo clone acme/NAME DIR -- FLAGS`` clones the local NAME.git, as from GitHub.
-        _ = gh.write_text(
-            "#!/bin/sh\n"
-            'name="${3#*/}"; target="$4"; shift 5\n'
-            f'git clone -q "$@" "{folder}/$name.git" "$target" || exit 1\n'
-            'url="https://github.com/acme/$name.git"\n'
-            'git -C "$target" remote set-url origin "$url"\n'
-            f'exec git -C "$target" config "url.{folder}/$name.git.insteadOf" "$url"\n'
-        )
-        gh.chmod(0o755)
-        real = shutil.which
-        monkeypatch.setattr(shutil, "which", lambda n: str(gh) if n == "gh" else real(n))
-        for name, value in (("NAME", "t"), ("EMAIL", "t@example.com")):
-            monkeypatch.setenv(f"GIT_AUTHOR_{name}", value)
-            monkeypatch.setenv(f"GIT_COMMITTER_{name}", value)
+        for name in ("tools", "site"):
+            self.add(name)
 
     def add(self, name: str) -> None:
-        """Create a repository with one commit, on GitHub and in the fake."""
+        """Add a repository with one commit to the organisation."""
         self.github.add_repository("acme", name)
         _ = self.github.publish(f"acme/{name}", "v1", {"README.md": b"x"})
-        _ = git("init", "-q", "--bare", "-b", "main", f"{name}.git", cwd=self.folder)
-        self.commit(name, "first")
 
-    def commit(self, name: str, text: str) -> None:
-        """Push a commit to a repository's remote from a scratch clone."""
-        scratch = self.folder / "scratch"
-        shutil.rmtree(scratch, ignore_errors=True)
-        _ = git("clone", "-q", str(self.folder / f"{name}.git"), str(scratch), cwd=self.folder)
-        _ = (scratch / "file.txt").write_text(text)
-        _ = git("add", "-A", cwd=scratch)
-        _ = git("commit", "-q", "-m", text, cwd=scratch)
-        _ = git("push", "-q", "origin", "HEAD:main", cwd=scratch)
+    def change(self, name: str, **state: object) -> None:
+        """Change the state of the clone of a repository."""
+        folder = (self.work / name).absolute()
+        self.git.clones[folder] = self.git.clones[folder].model_copy(update=state)
+
+    def run(self, *args: str) -> Result:
+        """Run an org command on the clones folder."""
+        return run(None, "org", *args, "--into", str(self.work), github=self.github, git=self.git)
 
     def org(self, *args: str) -> str:
         """Run an org command on the clones folder and return what it reported."""
-        result = run(None, "org", *args, "--into", str(self.work), github=self.github)
+        result = self.run(*args)
         assert result.code == 0, result.err
         return result.out + result.err
 
 
 @pytest.fixture
-def remotes(github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Remotes:
-    made = Remotes(tmp_path, github, monkeypatch)
-    for name in ("tools", "site"):
-        made.add(name)
-    return made
+def clones(github: FakeGitHub, tmp_path: Path) -> Clones:
+    return Clones(tmp_path, github)
 
 
-@unix_only
 def test_clone_adds_what_is_missing_with_the_identity(
-    remotes: Remotes, monkeypatch: pytest.MonkeyPatch
+    clones: Clones, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("GRAFTKIT_GIT_NAME", "Ada Bot")
     monkeypatch.setenv("GRAFTKIT_GIT_EMAIL", "ada@example.com")
-    report = remotes.org("clone")
+    report = clones.org("clone")
     assert "Cloned site" in report
     assert "Cloned tools" in report
-    assert sorted(path.name for path in remotes.work.iterdir()) == ["site", "tools"]
-    clone = remotes.work / "tools"
-    assert git("config", "--local", "user.name", cwd=clone).strip() == "Ada Bot"
-    assert git("config", "--local", "user.email", cwd=clone).strip() == "ada@example.com"
-    assert "Already in" in remotes.org("clone")
+    assert sorted(path.name for path in clones.work.iterdir()) == ["site", "tools"]
+    tools = clones.git.clones[(clones.work / "tools").absolute()]
+    assert tools.repository == "acme/tools"
+    assert tools.config == {"user.name": "Ada Bot", "user.email": "ada@example.com"}
+    assert "Already in" in clones.org("clone")
 
 
-@unix_only
-def test_clone_keeps_git_s_identity_when_none_is_set(remotes: Remotes) -> None:
-    _ = remotes.org("clone")
-    local = git("config", "--local", "--list", cwd=remotes.work / "tools")
-    assert "user.name" not in local
-    assert "user.email" not in local
+def test_clone_keeps_git_s_identity_when_none_is_set(clones: Clones) -> None:
+    _ = clones.org("clone")
+    assert clones.git.clones[(clones.work / "tools").absolute()].config == {}
 
 
-@unix_only
 def test_sync_fast_forwards_clean_clones_and_says_why_it_skipped_others(
-    remotes: Remotes,
+    clones: Clones,
 ) -> None:
-    _ = remotes.org("clone")
-    remotes.add("new")
-    remotes.github.add_repository("acme", "empty")
-    (remotes.work / "empty").mkdir()
-    _ = git("init", "-q", cwd=remotes.work / "empty")
-    (remotes.work / "plain").mkdir()
-    remotes.github.add_repository("acme", "plain")
-    _ = remotes.github.publish("acme/plain", "v1", {"README.md": b"x"})
-    remotes.commit("tools", "second")
-    remotes.commit("site", "second")
-    _ = (remotes.work / "site" / "draft.txt").write_text("work in progress")
-    report = remotes.org("sync")
+    _ = clones.org("clone")
+    clones.add("new")
+    clones.github.add_repository("acme", "empty")
+    (clones.work / "empty" / ".git").mkdir(parents=True)
+    (clones.work / "plain").mkdir()
+    clones.add("plain")
+    clones.change("tools", behind=True)
+    clones.change("site", behind=True, clean=False)
+    report = clones.org("sync")
     assert "Updated tools" in report
-    assert (remotes.work / "tools" / "file.txt").read_text() == "second"
     assert "Skipped site: local changes" in report
     assert "Skipped empty: the repository is empty on GitHub" in report
     assert "Skipped plain: not a git clone" in report
     assert "Not cloned: new" in report
-    assert "Up to date: tools" in remotes.org("sync")
+    assert "Up to date: tools" in clones.org("sync")
 
 
-@unix_only
-def test_sync_leaves_a_clone_of_another_repository_alone(remotes: Remotes) -> None:
-    _ = remotes.org("clone")
-    clone = remotes.work / "tools"
-    _ = git("remote", "set-url", "origin", "https://github.com/other/tools.git", cwd=clone)
-    _ = git("remote", "remove", "origin", cwd=remotes.work / "site")
-    report = remotes.org("sync")
+def test_sync_leaves_a_clone_of_another_repository_alone(clones: Clones) -> None:
+    _ = clones.org("clone")
+    clones.change("tools", origin="https://github.com/other/tools.git", behind=True)
+    clones.change("site", origin=None, behind=True)
+    report = clones.org("sync")
     assert "Skipped site: it has no origin" in report
     assert "Skipped tools: its origin is https://github.com/other/tools.git, not acme/tools" in (
         report
@@ -296,44 +258,37 @@ def test_sync_leaves_a_clone_of_another_repository_alone(remotes: Remotes) -> No
         "ssh://git@github.com/acme/tools",
     ],
 )
-@unix_only
-def test_sync_accepts_every_form_of_the_origin_url(remotes: Remotes, url: str) -> None:
-    _ = remotes.org("clone")
-    clone = remotes.work / "tools"
-    _ = git("remote", "set-url", "origin", url, cwd=clone)
-    _ = git("config", f"url.{remotes.folder}/tools.git.insteadOf", url, cwd=clone)
-    remotes.commit("tools", "second")
-    assert "Updated tools" in remotes.org("sync")
+def test_sync_accepts_every_form_of_the_origin_url(clones: Clones, url: str) -> None:
+    _ = clones.org("clone")
+    clones.change("tools", origin=url, behind=True)
+    assert "Updated tools" in clones.org("sync")
 
 
-@unix_only
-def test_sync_leaves_a_clone_off_its_default_branch_alone(remotes: Remotes) -> None:
-    _ = remotes.org("clone")
-    clone = remotes.work / "tools"
-    _ = git("switch", "-q", "-c", "feature", cwd=clone)
-    remotes.commit("tools", "second")
-    report = remotes.org("sync")
+def test_sync_leaves_a_clone_off_its_default_branch_alone(clones: Clones) -> None:
+    _ = clones.org("clone")
+    clones.change("tools", branch="feature", behind=True)
+    report = clones.org("sync")
     assert "Skipped tools: not on main" in report
-    assert (clone / "file.txt").read_text() != "second"
+    assert clones.git.clones[(clones.work / "tools").absolute()].behind
 
 
-@unix_only
-def test_sync_leaves_a_diverged_clone_alone(remotes: Remotes) -> None:
-    _ = remotes.org("clone")
-    clone = remotes.work / "tools"
-    _ = (clone / "mine.txt").write_text("mine")
-    _ = git("add", "-A", cwd=clone)
-    _ = git("commit", "-q", "-m", "mine", cwd=clone)
-    remotes.commit("tools", "theirs")
-    report = remotes.org("sync")
-    assert "Skipped tools: `git pull` failed:" in report
-    assert (clone / "mine.txt").exists()
+def test_sync_leaves_a_diverged_clone_alone(clones: Clones) -> None:
+    _ = clones.org("clone")
+    clones.change("tools", diverged=True)
+    assert "Skipped tools: `git pull` failed:" in clones.org("sync")
 
 
-@unix_only
-def test_a_failed_clone_stops_and_says_why(remotes: Remotes) -> None:
-    shutil.rmtree(remotes.folder / "tools.git")
-    result = run(None, "org", "clone", "--into", str(remotes.work), github=remotes.github)
+def test_a_failed_clone_stops_and_says_why_and_running_it_again_continues(
+    clones: Clones,
+) -> None:
+    clones.git.unreachable.add("acme/tools")
+    result = clones.run("clone")
     assert result.code == 1
-    assert "`gh repo` failed:" in result.err
-    assert not (remotes.work / "tools").exists()
+    assert "`gh repo clone` failed:" in result.err
+    assert (clones.work / "site").exists()
+    assert not (clones.work / "tools").exists()
+    clones.git.unreachable.clear()
+    report = clones.org("clone")
+    assert "Already in" in report
+    assert "site" in report
+    assert "Cloned tools" in report

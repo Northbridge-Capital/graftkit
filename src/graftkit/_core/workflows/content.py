@@ -16,6 +16,7 @@ from tomlkit.items import Table
 
 from graftkit import __version__
 from graftkit._core.config import SHARED
+from graftkit._core.git import Git
 from graftkit._core.github import Fetcher
 from graftkit._core.identity import CLI_NAME
 from graftkit._core.models import FrozenModel
@@ -38,7 +39,6 @@ from graftkit._core.skills.content import content_hash, read_folder, write_folde
 from graftkit._core.skills.edit import child_table, names, set_names
 from graftkit._core.skills.harness import CANONICAL_DIR
 from graftkit._core.skills.lock import load_lock
-from graftkit._core.skills.publish import Publisher
 from graftkit._core.skills.resolve import upstream_skills
 from graftkit._core.skills.spec import Finding, check_skill
 
@@ -108,9 +108,7 @@ def review(folder: Path, github: Fetcher, *, check: bool = False) -> ReviewRepor
 
 
 # Allow-listing a vendor is its own reviewed change, so promote never adds one.
-def promote(
-    repo: Repo, github: Fetcher, publisher: Publisher, skill: str, bundle: str | None
-) -> str:
+def promote(repo: Repo, github: Fetcher, git: Git, skill: str, bundle: str | None) -> str:
     """Propose a skill to the content repository as a pull request."""
     repository = repo.settings.require("content_repository")
     vendor, _, name = skill.rpartition("/")
@@ -130,7 +128,7 @@ def promote(
         f"Proposed with `{CLI_NAME} skills promote` from `{repo.root.name}`.\n\n"
         f"After this is merged and released, repositories get it {' or '.join(ways)}."
     )
-    return publisher.propose(repository, f"promote/{name}", title, body, change)
+    return git.propose(repository, f"promote/{name}", title, body, change)
 
 
 def _local_files(repo: Repo, name: str) -> dict[str, bytes]:

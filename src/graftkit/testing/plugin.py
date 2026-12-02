@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from graftkit.testing import FakeGitHub, Result, isolate, make_root, run
+from graftkit.testing import FakeGit, FakeGitHub, Result, isolate, make_root, run
 
 
 @pytest.fixture
@@ -56,3 +56,14 @@ def fake_github() -> FakeGitHub:
     A new, empty ``FakeGitHub``.
     """
     return FakeGitHub()
+
+
+@pytest.fixture
+def fake_git() -> FakeGit:
+    """Return an in-memory git; pass it as ``graftkit_run(..., git=fake_git)``.
+
+    Returns
+    -------
+    A new ``FakeGit``, with no clones and ``WRITE`` access.
+    """
+    return FakeGit()

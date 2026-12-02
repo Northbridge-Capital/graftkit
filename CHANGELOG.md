@@ -29,8 +29,14 @@ version).
 - `FakeGitHub.add_repository`, `FakeGitHub.organisation_repositories` and
   `FakeGitHub.search_code`, so extensions can test against an organisation in memory; a
   repository's files are those of the commit last published to it.
+- `FakeGit` (with `FakeClone` and `PullRequest`) and the `fake_git` fixture: an in-memory git for
+  `run(..., git=...)`, so commands that clone, fast-forward or open pull requests are tested
+  without running git or `gh`.
 
 ### Changed
+
+- **Breaking:** `graftkit.testing.run` takes `git=` (a `FakeGit`, or any object with its
+  methods) in place of `publisher=`, since it now covers clones and fast-forwards too.
 
 - GitHub access moved from `graftkit._core.skills.fetch` to `graftkit._core.github` (internal).
 - A missing setting's message no longer suggests an `owner/name` value for every setting, and
@@ -42,8 +48,8 @@ version).
   what access is needed.
 - `graftkit doctor` warns when a root's README lacks the `## For agents` section (`Provides`,
   `Concepts`, `Entry points`) that `org map` shows; a warning never fails `doctor`.
-- Running git and gh moved from `graftkit._core.skills.publish` to `graftkit._core.process`
-  (internal), now that the org commands use it too.
+- git, gh and uv run one way everywhere: the same timeout, and a missing program's message
+  says how to install it, in `doctor` and in every command.
 
 ## [0.2.0] - 2026-12-01
 
