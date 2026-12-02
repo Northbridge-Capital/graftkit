@@ -4,7 +4,7 @@ orphan: true
 
 # Plan: commands an agent finds cheaply and gets right the first time
 
-> **Status: in progress.** Spans cli-interview-kit (0.4.0) and graftkit (0.4.0).
+> **Status: built in 0.4.0 (with cli-interview-kit 0.4.0); kept as the decision record.**
 
 ## Goal
 
