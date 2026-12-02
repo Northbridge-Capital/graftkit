@@ -29,6 +29,9 @@ version).
 
 - GitHub access moved from `graftkit._core.skills.fetch` to `graftkit._core.github` (internal).
 - A missing setting's message no longer suggests an `owner/name` value for every setting.
+- `skills promote` and `skills update --pr` check your access to the target repository first: below
+  `WRITE` they fail before cloning, branching or editing anything, and say which repository and
+  what access is needed.
 - Running git and gh moved from `graftkit._core.skills.publish` to `graftkit._core.process`
   (internal), now that the org commands use it too.
 

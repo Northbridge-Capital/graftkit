@@ -52,6 +52,10 @@ def fake_gh(
     _ = gh.write_text(
         "#!/bin/sh\n"
         f'if [ "$1 $2" = "repo clone" ]; then exec git clone "{checkout.remote}" "$4"; fi\n'
+        'if [ "$1 $2" = "repo view" ]; then\n'
+        '  echo "{\\"nameWithOwner\\": \\"acme/repo\\", '
+        '\\"viewerPermission\\": \\"${FAKE_PERMISSION:-WRITE}\\"}"; exit 0\n'
+        "fi\n"
         'echo "https://github.com/acme/repo/pull/7"\n'
     )
     gh.chmod(0o755)
@@ -109,6 +113,7 @@ def test_untracked_files_count_even_when_git_hides_them(checkout: Checkout) -> N
     assert mine.read_text() == "the user's"
 
 
+@pytest.mark.usefixtures("fake_gh")
 def test_a_failed_change_leaves_the_checkout_as_it_was(checkout: Checkout) -> None:
     def broken() -> None:
         _ = (checkout.work / "README.md").write_text("half done")
@@ -120,3 +125,44 @@ def test_a_failed_change_leaves_the_checkout_as_it_was(checkout: Checkout) -> No
     assert checkout.branch() == "main"
     assert git("status", "--porcelain", cwd=checkout.work) == ""
     assert "update/x" not in git("branch", cwd=checkout.work)
+
+
+@pytest.mark.usefixtures("fake_gh")
+def test_proposing_without_write_access_fails_before_anything_is_written(
+    checkout: Checkout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_PERMISSION", "READ")
+    applied: list[str] = []
+    message = r"has READ access to acme/repo; opening a pull request there needs WRITE"
+    with pytest.raises(CliError, match=message):
+        _ = GhPublisher().propose("acme/repo", "promote/x", "t", "b", lambda c: applied.append("x"))
+    with pytest.raises(CliError, match=message):
+        _ = GhPublisher().propose_here(
+            checkout.work, "update/x", "t", "b", lambda: applied.append("x")
+        )
+    assert applied == []
+    assert checkout.branch() == "main"
+    assert "update/x" not in git("branch", cwd=checkout.work)
+
+
+@pytest.mark.usefixtures("fake_gh")
+@pytest.mark.parametrize("permission", ["WRITE", "MAINTAIN", "ADMIN"])
+def test_write_access_or_more_may_propose(
+    checkout: Checkout, monkeypatch: pytest.MonkeyPatch, permission: str
+) -> None:
+    monkeypatch.setenv("FAKE_PERMISSION", permission)
+
+    def apply() -> None:
+        _ = (checkout.work / "README.md").write_text(permission)
+
+    url = GhPublisher().propose_here(checkout.work, f"update/{permission}", "t", "b", apply)
+    assert url.endswith("/pull/7")
+
+
+@pytest.mark.usefixtures("fake_gh")
+def test_an_access_answer_that_does_not_parse_fails_loudly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FAKE_PERMISSION", "OWNER")
+    with pytest.raises(CliError, match="answer about your access was not understood"):
+        _ = GhPublisher().propose("acme/repo", "promote/x", "t", "b", lambda c: None)
