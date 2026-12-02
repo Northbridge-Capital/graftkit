@@ -70,6 +70,7 @@ class RepositoryEntry(FrozenModel):
     for_agents: str | None = Field(description="The README's For agents section, if any.")
     commands: tuple[CommandEntry, ...] = Field(description="Its graftkit commands, if a root.")
 
+
 class OrgMap(FrozenModel):
     organisation: str = Field(description="The organisation the map covers.")
     repositories: tuple[RepositoryEntry, ...] = Field(description="Visible repositories.")
@@ -103,6 +104,7 @@ text of `README.md`, `graftkit.toml` and `.agents/skills/graftkit/SKILL.md` at t
 ```python
 class Fetcher(Protocol):
     ...
+
     def organisation_repositories(self, organisation: str) -> tuple[RepositorySnapshot, ...]:
         """Return every repository of an organisation the caller can read, with its key files."""
 ```
