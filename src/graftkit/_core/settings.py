@@ -1,6 +1,7 @@
 """Settings: the values that tie the CLI to an organisation, in one place.
 
-Layers, each overriding the one before: the user config, the root's ``[settings]``, the environment.
+Layers, each overriding the one before: the default, the user config, the root's ``[settings]``,
+the environment.
 """
 
 from __future__ import annotations
@@ -9,16 +10,20 @@ import os
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Literal
 
 from cli_interview_kit import CliError
 from pydantic import Field, ValidationError
 
 from graftkit._core.errors import one_line
-from graftkit._core.identity import CONFIG_FILE, env_var, user_folder
+from graftkit._core.identity import CLI_NAME, CONFIG_FILE, env_var, user_folder
 from graftkit._core.models import FrozenModel
 from graftkit._core.patterns import EMAIL, ORGANISATION, REPOSITORY
 
 CONFIG_ENV = env_var("CONFIG")
+
+Layer = Literal["default", "user", "root", "environment"]
+"""Where a setting's value comes from, each layer overriding the one before."""
 
 
 class Settings(FrozenModel):
@@ -51,7 +56,8 @@ class Settings(FrozenModel):
         if not isinstance(value, str):
             raise CliError(
                 f"The setting `{name}` is not set. Add it under [settings] in {CONFIG_FILE}, "
-                f"or to {user_config_path()}, or set {env_var(name)}."
+                f"or to {user_config_path()}, or set {env_var(name)}; "
+                f"`{CLI_NAME} config` asks for every setting."
             )
         return value
 
@@ -63,20 +69,30 @@ def user_config_path() -> Path:
     return user_folder("config") / "config.toml"
 
 
-def load_settings(root_settings: Mapping[str, object] | None = None) -> Settings:
-    """Merge every layer into the settings in force."""
+class Layered(FrozenModel):
+    """The settings in force, and the layer each value came from."""
+
+    settings: Settings = Field(description="Every layer merged.")
+    layers: dict[str, Layer] = Field(description="Each setting's layer, by name.")
+
+
+def load_settings(root_settings: Mapping[str, object] | None = None) -> Layered:
+    """Merge every layer into the settings in force, recording where each value came from."""
     merged: dict[str, object] = {}
-    for where, layer in (
-        (str(user_config_path()), _user_config()),
-        (f"[settings] in {CONFIG_FILE}", dict(root_settings or {})),
-        ("the environment", _environment()),
-    ):
+    layers: dict[str, Layer] = dict.fromkeys(Settings.model_fields, "default")
+    sources: tuple[tuple[Layer, str, dict[str, object]], ...] = (
+        ("user", str(user_config_path()), _user_config()),
+        ("root", f"[settings] in {CONFIG_FILE}", dict(root_settings or {})),
+        ("environment", "the environment", _environment()),
+    )
+    for layer, where, values in sources:
         try:
-            _ = Settings.model_validate(layer)
+            _ = Settings.model_validate(values)
         except ValidationError as error:
             raise CliError(f"Invalid settings in {where}: {one_line(error)}.") from error
-        merged.update(layer)
-    return Settings.model_validate(merged)
+        merged.update(values)
+        layers.update(dict.fromkeys(values, layer))
+    return Layered(settings=Settings.model_validate(merged), layers=layers)
 
 
 def _user_config() -> dict[str, object]:

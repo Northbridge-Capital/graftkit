@@ -33,3 +33,20 @@ git_email = "ada@my-org.example"
 ```
 
 A command that needs a setting nobody gave fails and says how to set it.
+
+## Setting them
+
+```bash
+graftkit config                       # asks for every setting; writes your user config
+graftkit config --organisation my-org # the same from flags, for scripts and agents
+graftkit config --root                # writes this root's [settings] instead
+graftkit config show                  # every setting, its value, and the layer it comes from
+graftkit config show --json           # the same, for agents
+graftkit config unset git_email       # removes it from your user config (--root: from the root)
+```
+
+Each question is derived from the setting itself (its description and format), and defaults to
+the value already in the layer being written, so pressing enter keeps it. Writing keeps the file's
+comments and layout. When a later layer still overrides a value just written (the root's
+`[settings]`, or a `GRAFTKIT_*` variable), `config` says so. Nothing asks for settings at install
+or on first run.

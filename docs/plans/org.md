@@ -152,6 +152,27 @@ may propose.
 They join the existing layers (user config, the root's `[settings]`, `GRAFTKIT_*`); for most
 people the user config is the place.
 
+## Settings commands
+
+Added with the user on 2026-12-02, so nobody edits TOML by hand to set them. One `config`
+group, global (no root needed), every command with agent policy `run`:
+
+| Command | Does |
+|---|---|
+| `graftkit config` | An interview, one question per setting, derived from the `Settings` model: the field's name, its description as help, the model itself as the validator. A new setting needs no other code. Writes the user config; `--root` writes the root's `[settings]` instead, keeping comments and layout (tomlkit). Each question defaults to the value in the layer being written, so a blank answer or a missing flag changes nothing. |
+| `graftkit config show` | Every setting, its value and the layer it came from (default, user, root, environment); `--json` for agents. |
+| `graftkit config unset KEY [--root]` | Removes a value from that layer. |
+
+`load_settings` returns the layer of each value with the settings, so the layering exists once and
+`config show` reads it rather than redoing it. `Settings.require`'s message ends by pointing to
+`graftkit config`. Nothing prompts at install or on first run.
+
+A cli-interview-kit command can both run an interview and hold subcommands, so `config` is the
+interview itself rather than `config set`. `--root` is the interview's first question, a confirm,
+so the other questions' defaults can read which layer is written. The modules are
+`commands/config.py` and `workflows/settings.py`, apart from `_core/config.py` (`graftkit.toml`).
+`init` asks for `content_repository` with the same derived question.
+
 ## Agents
 
 The generated `graftkit` skill gains one short section: for anything about another repository,
@@ -249,6 +270,8 @@ Each with pinning tests, docs moving with the code, merged when green; release 0
 5. **Role-aware failures** in `skills promote` and `skills update --pr`.
 6. **The README convention:** the `doctor` warning; `docs/extending.md` and the README describe
    the section.
+7. **Settings commands** (added): `graftkit config`, `config show`, `config unset`; `load_settings`
+   records each value's layer; `Settings.require` points to `graftkit config`.
 
 ## Decisions
 

@@ -54,6 +54,7 @@ like code: reviewed once centrally, then pinned and hash-checked everywhere.
 
 ```bash
 uv tool install graftkit
+graftkit config   # your settings, such as your organisation; asks for each
 graftkit doctor
 ```
 

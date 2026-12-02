@@ -5,15 +5,14 @@ Declarations and rendering only; ``workflows.init`` does the work.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from cli_interview_kit import CliError, Command, Interview, Invocation, Question
 
 from graftkit._core.agent import RUN
+from graftkit._core.commands.config import setting_question
 from graftkit._core.context import Context
 from graftkit._core.identity import CLI_NAME, CONFIG_FILE
-from graftkit._core.patterns import REPOSITORY
 from graftkit._core.skills.harness import HARNESSES
 from graftkit._core.workflows.init import init
 
@@ -35,15 +34,7 @@ def command(context: Context) -> Command:
                     help="The coding-agent harnesses this repository's skills serve.",
                     choices=tuple(HARNESSES),
                 ),
-                Question(
-                    key="content_repository",
-                    section="settings",
-                    kind="text",
-                    prompt="Content repository",
-                    help="Shared skills, bundles and allow-list, `owner/name`; blank for none.",
-                    default=settings.content_repository or "",
-                    validator=_optional_repository,
-                ),
+                setting_question("content_repository", settings.content_repository or ""),
                 Question(
                     key="workflow",
                     section="ci",
@@ -56,14 +47,6 @@ def command(context: Context) -> Command:
         ),
         run=lambda i: _init(context, i),
     )
-
-
-def _optional_repository(value: str) -> str:
-    """Validate an ``owner/name`` repository, allowing blank for none."""
-    repository = value.strip()
-    if repository and not re.fullmatch(REPOSITORY, repository):
-        raise ValueError("Use `owner/name`.")
-    return repository
 
 
 def _init(context: Context, invocation: Invocation) -> None:

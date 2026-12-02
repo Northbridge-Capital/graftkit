@@ -30,6 +30,9 @@ finds the code, in the repositories the user can read.
 
 | Command | What it does | Agent | Asks questions |
 |---|---|---|---|
+| `graftkit config` | Ask for every setting; write your user config, or this root's with --root. | run | yes |
+| `graftkit config show` | Show every setting, its value, and the layer it comes from. | run | no |
+| `graftkit config unset` | Remove a setting from your user config, or this root's with --root. | run | no |
 | `graftkit describe` | List every command available in this root. | run | no |
 | `graftkit doctor` | Check the tools this CLI needs and this root. | run | no |
 | `graftkit extension new` | Scaffold an extension with one example command and its tests. | run | yes |

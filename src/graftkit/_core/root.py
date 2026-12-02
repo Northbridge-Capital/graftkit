@@ -45,7 +45,7 @@ class Repo(FrozenModel):
         """
         root = root.resolve()
         config = load_config(root)
-        settings = load_settings(config.settings.model_dump(exclude_unset=True))
+        settings = load_settings(config.settings.model_dump(exclude_unset=True)).settings
         return cls(root=root, config=config, settings=settings)
 
 
