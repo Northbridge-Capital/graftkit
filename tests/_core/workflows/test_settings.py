@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from graftkit._core.settings import Settings, user_config_path
+from graftkit._core.settings import Settings, user_settings_path
 from graftkit.testing import run
 
 from builders import CORE
@@ -19,7 +19,7 @@ ROOT_SETTINGS = CORE + '\n[settings]\n# shared with the team\ngit_name = "Team B
 
 @pytest.fixture
 def user() -> Path:
-    path = user_config_path()
+    path = user_settings_path()
     _ = path.write_text(USER_CONFIG)
     return path
 
@@ -38,7 +38,7 @@ def test_config_with_root_writes_the_root_s_settings(
     graftkit_root: Callable[[str], Path], user: Path
 ) -> None:
     root = graftkit_root(ROOT_SETTINGS)
-    result = run(root, "config", "--root", "--organisation", "acme")
+    result = run(root, "config", "--in-root", "--organisation", "acme")
     assert result.code == 0, result.err
     text = (root / "graftkit.toml").read_text()
     assert "# shared with the team" in text
@@ -51,7 +51,7 @@ def test_each_question_defaults_to_the_value_in_the_layer_written(
 ) -> None:
     root = graftkit_root(ROOT_SETTINGS)
     before = (root / "graftkit.toml").read_text()
-    for args in (("config",), ("config", "--root")):
+    for args in (("config",), ("config", "--in-root")):
         result = run(root, *args)
         assert result.code == 0, result.err
         assert "Nothing changed." in result.err
@@ -63,11 +63,11 @@ def test_config_refuses_a_value_the_setting_does_not_allow() -> None:
     result = run(None, "config", "--git-email", "not an email")
     assert result.code != 0
     assert "git_email" in result.err
-    assert not user_config_path().exists()
+    assert not user_settings_path().exists()
 
 
 def test_config_outside_a_root_cannot_write_one() -> None:
-    result = run(None, "config", "--root", "--organisation", "acme")
+    result = run(None, "config", "--in-root", "--organisation", "acme")
     assert result.code == 1
     assert "Only a root has [settings]" in result.err
 
@@ -112,7 +112,7 @@ def test_unset_removes_a_value_from_one_layer(
     assert f"Removed organisation from {user}" in removed.err
     assert user.read_text() == "# my settings\n"
     assert "not set there" in run(root, "config", "unset", "organisation").err
-    assert run(root, "config", "unset", "git_name", "--root").code == 0
+    assert run(root, "config", "unset", "git_name", "--in-root").code == 0
     assert "git_name" not in (root / "graftkit.toml").read_text()
     assert run(root, "config", "unset", "nothing").code == 2
 
@@ -120,7 +120,7 @@ def test_unset_removes_a_value_from_one_layer(
 def test_every_setting_is_asked_from_its_field() -> None:
     document = json.loads(run(None, "config", "--questions").out)
     questions = {question["key"]: question for question in document["questions"]}
-    assert list(questions) == ["root", *Settings.model_fields]
+    assert list(questions) == ["in_root", *Settings.model_fields]
     for name, field in Settings.model_fields.items():
         assert questions[name]["help"] == (field.description or "").replace("``", "`")
         assert questions[name]["validator"] == "valid_setting"

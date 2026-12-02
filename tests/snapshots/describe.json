@@ -7,7 +7,7 @@
     {
       "command": "graftkit config",
       "origin": "core",
-      "help": "Ask for every setting; write your user config, or this root's with --root.",
+      "help": "Ask for every setting; write your user config, or this root's with --in-root.",
       "agent": "run",
       "options": [],
       "interview": {
@@ -46,8 +46,8 @@
         ],
         "questions": [
           {
-            "flag": "--root",
-            "key": "root",
+            "flag": "--in-root",
+            "key": "in_root",
             "section": "where",
             "kind": "confirm",
             "prompt": "Write this root's graftkit.toml instead of your user config?",
@@ -192,7 +192,7 @@
     {
       "command": "graftkit config unset",
       "origin": "core",
-      "help": "Remove a setting from your user config, or this root's with --root.",
+      "help": "Remove a setting from your user config, or this root's with --in-root.",
       "agent": "run",
       "options": [
         {
@@ -201,7 +201,7 @@
           "help": "The setting."
         },
         {
-          "flag": "--root",
+          "flag": "--in-root",
           "kind": "switch",
           "help": "Remove it from the root's [settings] in graftkit.toml."
         }

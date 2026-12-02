@@ -9,7 +9,7 @@ import pytest
 from cli_interview_kit import CliError
 
 from graftkit._core.root import Repo
-from graftkit._core.settings import CONFIG_ENV, Settings, load_settings, user_config_path
+from graftkit._core.settings import SETTINGS_ENV, Settings, load_settings, user_settings_path
 from graftkit.testing import FakeGitHub, run
 
 from builders import CORE
@@ -20,7 +20,7 @@ def bare(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """No settings from the environment; a user config file at a known path."""
     monkeypatch.delenv("GRAFTKIT_CONTENT_REPOSITORY")
     path = tmp_path / "user.toml"
-    monkeypatch.setenv(CONFIG_ENV, str(path))
+    monkeypatch.setenv(SETTINGS_ENV, str(path))
     return path
 
 
@@ -70,12 +70,12 @@ def test_invalid_root_settings(graftkit_root: Callable[[str], Path]) -> None:
         _ = Repo.load(root)
 
 
-def test_user_config_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.delenv(CONFIG_ENV)
+def test_user_settings_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv(SETTINGS_ENV)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-    assert user_config_path() == tmp_path / "graftkit" / "config.toml"
+    assert user_settings_path() == tmp_path / "graftkit" / "config.toml"
     monkeypatch.delenv("XDG_CONFIG_HOME")
-    assert user_config_path() == Path.home() / ".config" / "graftkit" / "config.toml"
+    assert user_settings_path() == Path.home() / ".config" / "graftkit" / "config.toml"
 
 
 @pytest.mark.usefixtures("bare")

@@ -161,15 +161,15 @@ group, global (no root needed), every command with agent policy `run`:
 |---|---|
 | `graftkit config` | An interview, one question per setting, derived from the `Settings` model: the field's name, its description as help, the model itself as the validator. A new setting needs no other code. Writes the user config; `--root` writes the root's `[settings]` instead, keeping comments and layout (tomlkit). Each question defaults to the value in the layer being written, so a blank answer or a missing flag changes nothing. |
 | `graftkit config show` | Every setting, its value and the layer it came from (default, user, root, environment); `--json` for agents. |
-| `graftkit config unset KEY [--root]` | Removes a value from that layer. |
+| `graftkit config unset KEY [--in-root]` | Removes a value from that layer. |
 
 `load_settings` returns the layer of each value with the settings, so the layering exists once and
 `config show` reads it rather than redoing it. `Settings.require`'s message ends by pointing to
 `graftkit config`. Nothing prompts at install or on first run.
 
 A cli-interview-kit command can both run an interview and hold subcommands, so `config` is the
-interview itself rather than `config set`. `--root` is the interview's first question, a confirm,
-so the other questions' defaults can read which layer is written. The modules are
+interview itself rather than `config set`. `--in-root` is the interview's first question, a
+confirm, so the other questions' defaults can read which layer is written. The modules are
 `commands/config.py` and `workflows/settings.py`, apart from `_core/config.py` (`graftkit.toml`).
 `init` asks for `content_repository` with the same derived question.
 

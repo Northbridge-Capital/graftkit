@@ -55,6 +55,13 @@ testing/       public test helpers and the pytest plugin
 - **The command name, file names and variables derive from one constant** (`identity.CLI_NAME`).
   The core names no organisation and no repository: those are settings
   ([settings](settings.md)), so the same package serves every organisation.
+- **One name per concept.** "Config" is `graftkit.toml` (`config.Config`); the person's values
+  are settings (`settings.SETTINGS_ENV`, `user_settings_path`), even though the variable,
+  `GRAFTKIT_CONFIG`, and the `config` command keep their names. `--root PATH` only picks the
+  root; `config --in-root` writes the root's `[settings]`. `Repo` is the root, an extension's
+  view of the repository it runs in; `Repository` is a repository on GitHub, which the `org`
+  commands list. `Repo` stays, because it is public API and renaming it would break every
+  extension.
 - **Extensions are entry points** in the `graftkit.extensions` group, loaded inside the
   repository's own environment. An extension pins the core like any other dependency, in its
   `uv.lock`, so a repository's commands and its core move together.

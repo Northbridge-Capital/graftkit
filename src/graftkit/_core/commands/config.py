@@ -15,8 +15,8 @@ from graftkit._core.identity import CONFIG_FILE
 from graftkit._core.settings import FileLayer, Settings, layer_location
 from graftkit._core.workflows.settings import current, show, unset, write
 
-_ROOT = "root"
-"""The question, and flag, that writes to the root's ``[settings]`` instead of the user config."""
+_IN_ROOT = "in_root"
+"""The question, and switch, that writes the root's ``[settings]`` instead of the user config."""
 
 
 def command(context: Context) -> Command:
@@ -24,13 +24,13 @@ def command(context: Context) -> Command:
 
     def value_in_layer(name: str) -> DefaultSource:
         """Return a default source: the setting's value in the layer being written."""
-        return lambda answers, item: current(context.root, _layer(answers.get(_ROOT))).get(name)
+        return lambda answers, item: current(context.root, _layer(answers.get(_IN_ROOT))).get(name)
 
     def ask(invocation: Invocation) -> None:
         """Write the answers, then say what changed and what a later layer overrides."""
         answers = invocation.answers
         values = {name: value for name in Settings.model_fields if (value := answers.get(name))}
-        report = write(context.root, values, _layer(answers[_ROOT]))
+        report = write(context.root, values, _layer(answers[_IN_ROOT]))
         if not report.written:
             invocation.console.info("Nothing changed.")
             return
@@ -52,29 +52,29 @@ def command(context: Context) -> Command:
         invocation.console.print(table)
 
     def remove(invocation: Invocation) -> None:
-        """Remove a setting from the user config, or from the root with ``--root``."""
+        """Remove a setting from the user config, or from the root with ``--in-root``."""
         name = invocation.options["name"]
-        path = unset(context.root, name, _layer(invocation.options[_ROOT]))
+        path = unset(context.root, name, _layer(invocation.options[_IN_ROOT]))
         if path is None:
             invocation.console.info(f"{name} is not set there; nothing changed.")
         else:
             invocation.console.success(f"Removed {name} from {path}")
 
-    in_root = context.root is not None
+    inside = context.root is not None
     return Command(
         name="config",
         annotations=RUN,
-        help="Ask for every setting; write your user config, or this root's with --root.",
+        help="Ask for every setting; write your user config, or this root's with --in-root.",
         interview=Interview(
             questions=(
                 Question(
-                    key=_ROOT,
+                    key=_IN_ROOT,
                     section="where",
                     kind="confirm",
                     prompt=f"Write this root's {CONFIG_FILE} instead of your user config?",
                     help=f"Write the root's [settings] in {CONFIG_FILE}, not your user config.",
                     default=False,
-                    prompted=in_root,
+                    prompted=inside,
                 ),
                 *(setting_question(name) for name in Settings.model_fields),
             ),
@@ -92,7 +92,7 @@ def command(context: Context) -> Command:
             Command(
                 name="unset",
                 annotations=RUN,
-                help="Remove a setting from your user config, or this root's with --root.",
+                help="Remove a setting from your user config, or this root's with --in-root.",
                 options=(
                     Option(
                         dest="name",
@@ -101,7 +101,7 @@ def command(context: Context) -> Command:
                         help="The setting.",
                     ),
                     Option(
-                        dest=_ROOT,
+                        dest=_IN_ROOT,
                         kind="switch",
                         help=f"Remove it from the root's [settings] in {CONFIG_FILE}.",
                     ),
@@ -112,6 +112,6 @@ def command(context: Context) -> Command:
     )
 
 
-def _layer(into_root: object) -> FileLayer:
-    """Return the layer the ``root`` answer or switch chooses."""
-    return "root" if into_root else "user"
+def _layer(in_root: object) -> FileLayer:
+    """Return the layer the ``in_root`` answer or switch chooses."""
+    return "root" if in_root else "user"

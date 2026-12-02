@@ -39,10 +39,10 @@ A command that needs a setting nobody gave fails and says how to set it.
 ```bash
 graftkit config                       # asks for every setting; writes your user config
 graftkit config --organisation my-org # the same from flags, for scripts and agents
-graftkit config --root                # writes this root's [settings] instead
+graftkit config --in-root             # writes this root's [settings] instead
 graftkit config show                  # every setting, its value, and the layer it comes from
 graftkit config show --json           # the same, for agents
-graftkit config unset git_email       # removes it from your user config (--root: from the root)
+graftkit config unset git_email       # removes it from your user config (--in-root: from the root)
 ```
 
 Each question is derived from the setting itself (its description and format), and defaults to
