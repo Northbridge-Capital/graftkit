@@ -67,6 +67,9 @@ in every extension:
 - Every help text (commands, options, questions) is one sentence: it starts with a capital
   letter or a backtick, ends with a period, and fits in 80 characters.
 - `graftkit.*` annotations are known ones with valid values (see below).
+- A command an agent may run (`graftkit.agent = "run"`) declares at least one example, so an
+  agent copies a command line that works instead of guessing. On a `hand-off` command,
+  examples are optional.
 
 ## Agent policy
 

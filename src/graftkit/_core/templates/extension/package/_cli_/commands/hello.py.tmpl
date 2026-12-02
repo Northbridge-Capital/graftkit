@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from graftkit import Command, Interview, Invocation, Question, Repo
+from graftkit import Command, Example, Interview, Invocation, Question, Repo
 
 from $package.$cli.workflows.hello import greeting
 
@@ -29,6 +29,8 @@ def command(repo: Repo) -> Command:
         help="Greet someone from this repository.",
         # An agent may run it itself; without this, agents hand the command to the user.
         annotations={"$cli.agent": "run"},
+        # Agents copy an example before guessing; the app checks it against the flags.
+        examples=(Example(argv=("--yes", "--name", "Ada"), says="Greet Ada without asking."),),
         interview=Interview(
             questions=(
                 Question(

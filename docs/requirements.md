@@ -27,7 +27,7 @@ and the repository's own. People, CI and AI agents use the same commands.
 | ID | Requirement | Verified by |
 |---|---|---|
 | F4 | A repository adds commands as an `Extension` entry point named in `[cli] extension`; its commands receive the `Repo`, never compute the root. | `test_extension_commands_receive_the_repo`, `test_from_package_collects_one_command_per_module` |
-| F5 | Every command, core and extension, follows one mechanical standard (names, help texts, module per command, annotations), checked by `extension check`, `doctor` and each extension's tests. | `test_core_commands_follow_the_standard`, `test_rules`, `test_extension_check` |
+| F5 | Every command, core and extension, follows one mechanical standard (names, help texts, module per command, annotations, an example on every command an agent may run), checked by `extension check`, `doctor` and each extension's tests; the `extension new` scaffold follows it. | `test_core_commands_follow_the_standard`, `test_rules`, `test_an_example_is_optional_on_a_hand_off_command_or_a_group`, `test_extension_check`, `test_extension_new_scaffolds_a_working_conformant_extension` |
 | F6 | `extension new` scaffolds a working extension that passes its own tests and the standard, and changes nothing if any file exists or `pyproject.toml` is unusable. | `test_extension_new_scaffolds_a_working_conformant_extension`, `test_extension_new_checks_pyproject_before_writing` |
 
 ### Skills
