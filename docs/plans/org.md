@@ -80,7 +80,8 @@ class OrgMap(FrozenModel):
 
 ### The `## For agents` README section
 
-A short section with three labelled bullets, so the map can show it as is:
+Exactly three labelled bullets (decision 2), so the map can show each part and `doctor` can
+check them:
 
 ```markdown
 ## For agents
@@ -90,8 +91,8 @@ A short section with three labelled bullets, so the map can show it as is:
 - **Entry points:** where to start reading or running it.
 ```
 
-The section is optional. `doctor` warns when a root's README lacks it or its bullets; whether CI
-should fail on it is an open decision below.
+The section is optional. `doctor` warns when a root's README lacks it or its bullets; nothing
+fails (decision 1).
 
 ### Reading it: one GraphQL query per 100 repositories
 
@@ -228,10 +229,13 @@ Each with pinning tests, docs moving with the code, merged when green; release 0
 6. **The README convention:** the `doctor` warning; `docs/extending.md` and the README describe
    the section.
 
-## Open decisions
+## Decisions
 
-1. **Enforcement of `## For agents`:** a `doctor` warning only (proposed), or a failure in the CI
-   check once every repository has one.
-2. **Its shape:** three labelled bullets (proposed), or free text.
-3. **Names:** one `org` group (proposed), or a separate `context` group for search.
-4. **Clone identity:** settings (proposed), or read from the person's `gh` account.
+Made with the user on 2026-12-02:
+
+1. **Enforcement of `## For agents`:** `doctor` warns; nothing fails. Tighten later once most
+   repositories have the section.
+2. **Its shape:** exactly three labelled bullets, `Provides`, `Concepts` and `Entry points`.
+3. **Names:** one `org` group, search included (`graftkit org search`).
+4. **Clone identity:** the `git_name` and `git_email` settings; when unset, a clone keeps git's
+   global identity.
