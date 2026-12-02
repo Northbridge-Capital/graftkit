@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -64,16 +65,19 @@ class SyncReport(FrozenModel):
     missing: tuple[str, ...] = Field(description="The repositories the folder has no clone of.")
 
 
-def repositories(settings: Settings, github: Fetcher) -> tuple[RepositorySnapshot, ...]:
-    """Return the repositories of the configured organisation the person can see."""
-    return github.organisation_repositories(settings.require("organisation"))
+def repositories(
+    settings: Settings, github: Fetcher, *, files: bool = False
+) -> tuple[RepositorySnapshot, ...]:
+    """Return the configured organisation's repositories the person can see, ``files`` read."""
+    return github.organisation_repositories(settings.require("organisation"), files=files)
 
 
 def org_map(settings: Settings, github: Fetcher) -> OrgMap:
     """Return the map of the configured organisation's repositories the person can see."""
+    active = _active(settings, github, files=True)
     return OrgMap(
         organisation=settings.require("organisation"),
-        repositories=tuple(_entry(repository) for repository in _active(settings, github)),
+        repositories=tuple(_entry(repository) for repository in active),
     )
 
 
@@ -89,6 +93,8 @@ def clone(settings: Settings, github: Fetcher, into: Path, step: Step) -> CloneR
     """Clone every visible, non-archived repository missing from a folder, with the identity."""
     organisation = settings.require("organisation")
     identity = {"user.name": settings.git_name, "user.email": settings.git_email}
+    # Set by the clone itself, so a clone never exists without the identity.
+    config = [f"--config={key}={value}" for key, value in identity.items() if value is not None]
     active = _active(settings, github)
     cloned: list[str] = []
     present: list[str] = []
@@ -98,16 +104,15 @@ def clone(settings: Settings, github: Fetcher, into: Path, step: Step) -> CloneR
         if folder.exists():
             present.append(repository.name)
             continue
-        _ = run_program("gh", "repo", "clone", f"{organisation}/{repository.name}", str(folder))
-        for key, value in identity.items():
-            if value is not None:
-                _ = run_program("git", "config", key, value, cwd=folder)
+        source = f"{organisation}/{repository.name}"
+        _ = run_program("gh", "repo", "clone", source, str(folder), "--", *config)
         cloned.append(repository.name)
     return CloneReport(cloned=tuple(cloned), present=tuple(present))
 
 
 def sync(settings: Settings, github: Fetcher, into: Path, step: Step) -> SyncReport:
     """Fast-forward every clean clone in a folder; report the ones left alone, and why."""
+    organisation = settings.require("organisation")
     active = _active(settings, github)
     updated: list[str] = []
     current: list[str] = []
@@ -120,7 +125,7 @@ def sync(settings: Settings, github: Fetcher, into: Path, step: Step) -> SyncRep
             missing.append(repository.name)
             continue
         try:
-            moved = _fast_forward(folder, empty=repository.commit is None)
+            moved = _fast_forward(folder, f"{organisation}/{repository.name}", repository.branch)
         except CliError as error:
             skipped.append(Skipped(name=repository.name, reason=" ".join(str(error).split())))
             continue
@@ -133,17 +138,29 @@ def sync(settings: Settings, github: Fetcher, into: Path, step: Step) -> SyncRep
     )
 
 
-def _active(settings: Settings, github: Fetcher) -> tuple[RepositorySnapshot, ...]:
-    """Return the visible repositories that are not archived."""
-    return tuple(r for r in repositories(settings, github) if not r.archived)
+def _active(
+    settings: Settings, github: Fetcher, *, files: bool = False
+) -> tuple[RepositorySnapshot, ...]:
+    """Return the visible repositories that are not archived, with ``files`` read."""
+    return tuple(r for r in repositories(settings, github, files=files) if not r.archived)
 
 
-def _fast_forward(folder: Path, *, empty: bool) -> bool:
-    """Fast-forward a clean clone; return whether it moved, or fail with why it cannot."""
+def _fast_forward(folder: Path, source: str, branch: str | None) -> bool:
+    """Fast-forward a clean clone of ``owner/name`` on its default branch, or fail with why not."""
     if not (folder / ".git").exists():
         raise CliError("not a git clone")
-    if empty:
+    if branch is None:
         raise CliError("the repository is empty on GitHub")
+    try:
+        # As configured: ``git remote get-url`` would rewrite it by any ``insteadOf``.
+        origin = run_program("git", "config", "--get", "remote.origin.url", cwd=folder).strip()
+    except CliError as error:
+        raise CliError("it has no origin") from error
+    # Any URL form ending in ``owner/name``: https, ssh, with or without ``.git``.
+    if not re.search(rf"[:/]{re.escape(source)}(\.git)?/?$", origin, re.IGNORECASE):
+        raise CliError(f"its origin is {origin}, not {source}")
+    if run_program("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=folder).strip() != branch:
+        raise CliError(f"not on {branch}")
     # Untracked files count too, so a pull never mixes into work in progress.
     if run_program("git", "status", "--porcelain", "--untracked-files=all", cwd=folder).strip():
         raise CliError("local changes")

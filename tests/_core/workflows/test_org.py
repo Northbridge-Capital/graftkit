@@ -46,6 +46,7 @@ def test_repos_as_json(github: FakeGitHub) -> None:
         "topics": [],
         "permission": "WRITE",
         "archived": False,
+        "branch": "main",
         "commit": published,
     }
 
@@ -68,8 +69,8 @@ def test_repos_reports_an_organisation_it_cannot_see(monkeypatch: pytest.MonkeyP
 def test_an_invalid_organisation_setting_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GRAFTKIT_ORGANISATION", "not an org/")
     result = run(None, "org", "repos", github=FakeGitHub())
-    assert result.code != 0
-    assert "organisation" in result.err
+    assert result.code == 1
+    assert "Invalid settings in the environment: organisation" in result.err
 
 
 def _published_root(github: FakeGitHub) -> str:
@@ -176,8 +177,15 @@ class Remotes:
         self.github = github
         self.work = folder / "work"
         gh = folder / "gh"
-        # ``gh repo clone acme/NAME DIR`` clones the local remote NAME.git into DIR.
-        _ = gh.write_text(f'#!/bin/sh\nexec git clone -q "{folder}/${{3#*/}}.git" "$4"\n')
+        # ``gh repo clone acme/NAME DIR -- FLAGS`` clones the local NAME.git, as from GitHub.
+        _ = gh.write_text(
+            "#!/bin/sh\n"
+            'name="${3#*/}"; target="$4"; shift 5\n'
+            f'git clone -q "$@" "{folder}/$name.git" "$target" || exit 1\n'
+            'url="https://github.com/acme/$name.git"\n'
+            'git -C "$target" remote set-url origin "$url"\n'
+            f'exec git -C "$target" config "url.{folder}/$name.git.insteadOf" "$url"\n'
+        )
         gh.chmod(0o755)
         real = shutil.which
         monkeypatch.setattr(shutil, "which", lambda n: str(gh) if n == "gh" else real(n))
@@ -228,7 +236,7 @@ def test_clone_adds_what_is_missing_with_the_identity(
     assert "Cloned tools" in report
     assert sorted(path.name for path in remotes.work.iterdir()) == ["site", "tools"]
     clone = remotes.work / "tools"
-    assert git("config", "user.name", cwd=clone).strip() == "Ada Bot"
+    assert git("config", "--local", "user.name", cwd=clone).strip() == "Ada Bot"
     assert git("config", "--local", "user.email", cwd=clone).strip() == "ada@example.com"
     assert "Already in" in remotes.org("clone")
 
@@ -264,6 +272,49 @@ def test_sync_fast_forwards_clean_clones_and_says_why_it_skipped_others(
     assert "Skipped plain: not a git clone" in report
     assert "Not cloned: new" in report
     assert "Up to date: tools" in remotes.org("sync")
+
+
+@unix_only
+def test_sync_leaves_a_clone_of_another_repository_alone(remotes: Remotes) -> None:
+    _ = remotes.org("clone")
+    clone = remotes.work / "tools"
+    _ = git("remote", "set-url", "origin", "https://github.com/other/tools.git", cwd=clone)
+    _ = git("remote", "remove", "origin", cwd=remotes.work / "site")
+    report = remotes.org("sync")
+    assert "Skipped site: it has no origin" in report
+    assert "Skipped tools: its origin is https://github.com/other/tools.git, not acme/tools" in (
+        report
+    )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/acme/tools",
+        "https://github.com/Acme/Tools.git",
+        "git@github.com:acme/tools.git",
+        "ssh://git@github.com/acme/tools",
+    ],
+)
+@unix_only
+def test_sync_accepts_every_form_of_the_origin_url(remotes: Remotes, url: str) -> None:
+    _ = remotes.org("clone")
+    clone = remotes.work / "tools"
+    _ = git("remote", "set-url", "origin", url, cwd=clone)
+    _ = git("config", f"url.{remotes.folder}/tools.git.insteadOf", url, cwd=clone)
+    remotes.commit("tools", "second")
+    assert "Updated tools" in remotes.org("sync")
+
+
+@unix_only
+def test_sync_leaves_a_clone_off_its_default_branch_alone(remotes: Remotes) -> None:
+    _ = remotes.org("clone")
+    clone = remotes.work / "tools"
+    _ = git("switch", "-q", "-c", "feature", cwd=clone)
+    remotes.commit("tools", "second")
+    report = remotes.org("sync")
+    assert "Skipped tools: not on main" in report
+    assert (clone / "file.txt").read_text() != "second"
 
 
 @unix_only

@@ -14,7 +14,8 @@ VERSION = r"^\d+\.\d+\.\d+$"
 TAG = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
 """A release tag."""
 
-_REPOSITORY_PART = r"[\w.-]+"
+# Letters, digits, ``.``, ``-`` and ``_``, but not ``.`` or ``..``, which name folders instead.
+_REPOSITORY_PART = r"(?:[\w-][\w.-]*|\.[\w-][\w.-]*|\.\.[\w.-]+)"
 
 REPOSITORY = f"^{_REPOSITORY_PART}/{_REPOSITORY_PART}$"
 """A GitHub repository as ``owner/name``."""

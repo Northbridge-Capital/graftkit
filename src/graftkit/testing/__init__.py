@@ -215,11 +215,13 @@ class FakeGitHub:
         topics: tuple[str, ...] = (),
         permission: Permission = "READ",
         archived: bool = False,
+        branch: str = "main",
     ) -> None:
         """Add a repository to an organisation; its head is the commit last published to it.
 
         Its README and generated skill, as ``organisation_repositories`` returns them, are the
-        ``README.md`` and ``.agents/skills/graftkit/SKILL.md`` files of that commit.
+        ``README.md`` and ``.agents/skills/graftkit/SKILL.md`` files of that commit. Until
+        something is published to it, it is empty: no default branch and no head.
 
         Parameters
         ----------
@@ -235,6 +237,8 @@ class FakeGitHub:
             The caller's access to it. Default: ``READ``.
         archived
             Whether it is archived. Default: no.
+        branch
+            Its default branch, once something is published. Default: ``main``.
         """
         self.organisations.setdefault(organisation, {})[name] = RepositorySnapshot(
             name=name,
@@ -242,6 +246,7 @@ class FakeGitHub:
             topics=topics,
             permission=permission,
             archived=archived,
+            branch=branch,
             commit=None,
             readme=None,
             skill=None,
@@ -318,13 +323,17 @@ class FakeGitHub:
 
         return select_files(self.commits[commit], folders)
 
-    def organisation_repositories(self, organisation: str) -> tuple[RepositorySnapshot, ...]:
-        """Return an organisation's repositories, by name, each with the files last published.
+    def organisation_repositories(
+        self, organisation: str, *, files: bool
+    ) -> tuple[RepositorySnapshot, ...]:
+        """Return an organisation's repositories, by name, at the commit last published.
 
         Parameters
         ----------
         organisation
             The organisation's login.
+        files
+            Whether to read each one's README and generated skill; None for both otherwise.
 
         Returns
         -------
@@ -341,11 +350,11 @@ class FakeGitHub:
         for name, snapshot in sorted(self.organisations[organisation].items()):
             repository = f"{organisation}/{name}"
             if repository not in self.latest:
-                found.append(snapshot)
+                found.append(snapshot.replaced(branch=None))
                 continue
             head = self.tags[repository][self.latest[repository]]
-            files = self.commits[head]
-            readme, skill = (files.get(path) for path in (README_FILE, GENERATED_SKILL_FILE))
+            published = self.commits[head] if files else {}
+            readme, skill = (published.get(path) for path in (README_FILE, GENERATED_SKILL_FILE))
             found.append(
                 snapshot.replaced(
                     commit=head,
@@ -379,7 +388,7 @@ class FakeGitHub:
         The matching files, by repository and path.
         """
         found: list[CodeMatch] = []
-        for snapshot in self.organisation_repositories(organisation):
+        for snapshot in self.organisation_repositories(organisation, files=False):
             if repository not in (None, snapshot.name) or snapshot.commit is None:
                 continue
             for path, data in sorted(self.commits[snapshot.commit].items()):

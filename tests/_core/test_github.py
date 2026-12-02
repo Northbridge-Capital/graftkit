@@ -175,7 +175,7 @@ def _node(
         "archived": name == "b",
         "permission": permission,
         "topics": {"nodes": [{"topic": {"name": "cli"}}]},
-        "head": {"target": {"commit": head}} if head else None,
+        "head": {"branch": "main", "target": {"commit": head}} if head else None,
         "readme": readme,
         "skill": None,
     }
@@ -203,7 +203,7 @@ def _answering(
     return calls
 
 
-def test_organisation_repositories_page_through_answering(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_organisation_repositories_page_through_graphql(monkeypatch: pytest.MonkeyPatch) -> None:
     def answer(command: list[str]) -> bytes:
         if "cursor=next" in command:
             return _page([_node("c", permission=None, head=None, readme={})], None)
@@ -211,11 +211,11 @@ def test_organisation_repositories_page_through_answering(monkeypatch: pytest.Mo
         return _page([_node("a", permission="ADMIN", readme=readme), _node("b")], "next")
 
     calls = _answering(monkeypatch, answer)
-    found = GitHubCLI().organisation_repositories("acme")
-    assert [(r.name, r.permission, r.archived, r.commit) for r in found] == [
-        ("a", "ADMIN", False, SHA),
-        ("b", "READ", True, SHA),
-        ("c", None, False, None),
+    found = GitHubCLI().organisation_repositories("acme", files=True)
+    assert [(r.name, r.permission, r.archived, r.branch, r.commit) for r in found] == [
+        ("a", "ADMIN", False, "main", SHA),
+        ("b", "READ", True, "main", SHA),
+        ("c", None, False, None, None),
     ]
     assert found[0].description == "About a."
     assert found[1].description == ""
@@ -223,7 +223,40 @@ def test_organisation_repositories_page_through_answering(monkeypatch: pytest.Mo
     assert [(r.readme, r.skill) for r in found] == [("# a", None), (None, None), (None, None)]
     assert [call[2] for call in calls] == ["graphql", "graphql"]
     assert "organisation=acme" in calls[0]
+    assert "files=true" in calls[0]
     assert not any(arg.startswith("cursor=") for arg in calls[0])
+
+
+def test_files_are_left_out_unless_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    node = {key: value for key, value in _node("a").items() if key not in ("readme", "skill")}
+    calls = _answering(monkeypatch, lambda command: _page([node], None))
+    found = GitHubCLI().organisation_repositories("acme", files=False)
+    assert (found[0].readme, found[0].skill) == (None, None)
+    assert "files=false" in calls[0]
+
+
+def test_a_page_that_says_more_follow_but_not_where_fails_loudly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answer = {
+        "data": {
+            "organization": {
+                "repositories": {"page": {"more": True, "cursor": None}, "nodes": [_node("a")]}
+            }
+        }
+    }
+    _ = _answering(monkeypatch, lambda command: json.dumps(answer).encode())
+    with pytest.raises(CliError, match="more of acme's repositories follow, but not where"):
+        _ = GitHubCLI().organisation_repositories("acme", files=False)
+
+
+@pytest.mark.parametrize("name", [".", "..", "a b", "a/b"])
+def test_a_repository_name_that_is_not_one_fails_loudly(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    _ = _answering(monkeypatch, lambda command: _page([_node(name)], None))
+    with pytest.raises(CliError, match="was not understood"):
+        _ = GitHubCLI().organisation_repositories("acme", files=False)
 
 
 @pytest.mark.parametrize(
@@ -243,14 +276,14 @@ def test_an_unexpected_organisation_answer_fails_loudly(
 ) -> None:
     _ = _answering(monkeypatch, lambda command: raw)
     with pytest.raises(CliError, match=message):
-        _ = GitHubCLI().organisation_repositories("acme")
+        _ = GitHubCLI().organisation_repositories("acme", files=False)
 
 
 def test_a_file_github_cut_short_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
     readme = {"text": "# a, in part", "truncated": True}
     _ = _answering(monkeypatch, lambda command: _page([_node("a", readme=readme)], None))
     with pytest.raises(CliError, match=r"GitHub cut a's README\.md short"):
-        _ = GitHubCLI().organisation_repositories("acme")
+        _ = GitHubCLI().organisation_repositories("acme", files=True)
 
 
 def _hit(repository: str, path: str, *fragments: str) -> dict[str, Any]:

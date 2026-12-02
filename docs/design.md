@@ -102,7 +102,11 @@ testing/       public test helpers and the pytest plugin
   their complexity only for a root with many vendors where `sync` is measurably slow.
 - **`org map` has no cache.** One GraphQL query per 100 repositories returns the metadata and
   both files at each head, which is a few seconds at an organisation's size. A cache keyed by
-  each repository's head is the next step if the map is measurably slow.
+  each repository's head is the next step if the map is measurably slow. Only the map asks
+  for the files, so a file too large for GitHub to return whole stops the map alone.
+- **`org sync` only fast-forwards what is plainly a clone of the repository:** its configured
+  `origin` names it and it is on the default branch. Anything else may be someone's work in
+  progress, so it is skipped with the reason, never switched or reset.
 - **`org search` is GitHub's code search,** with its limits: the default branch only,
   repositories GitHub has indexed (a new or rarely changed one may be missing), and a quota of
   about ten searches a minute. An index of its own would lift them, but is built only if
