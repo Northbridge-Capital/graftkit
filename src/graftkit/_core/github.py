@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import Literal, Protocol, runtime_checkable
 
 from cli_interview_kit import CliError
-from pydantic import ConfigDict, Field, ValidationError
+from pydantic import ConfigDict, Field, TypeAdapter, ValidationError
 
 from graftkit._core.errors import one_line
 from graftkit._core.identity import env_var, user_folder
@@ -86,6 +86,15 @@ class RepositorySnapshot(Repository):
     skill: str | None = Field(description="Its generated graftkit skill at the head, if any.")
 
 
+class CodeMatch(FrozenModel):
+    """A file of an organisation whose content matched a code search."""
+
+    repository: str = Field(description="The repository's name, without the organisation.")
+    path: str = Field(description="The file's path in the repository.")
+    url: str = Field(description="The file on GitHub, at the commit searched.")
+    fragments: tuple[str, ...] = Field(description="The passages that matched, as GitHub cut them.")
+
+
 # Runtime-checkable because ``Context`` holds one: pydantic validates the field with isinstance.
 @runtime_checkable
 class Fetcher(Protocol):
@@ -108,6 +117,12 @@ class Fetcher(Protocol):
         """Return every repository of an organisation the caller can read, by name."""
         ...
 
+    def search_code(
+        self, organisation: str, query: str, repository: str | None, limit: int
+    ) -> tuple[CodeMatch, ...]:
+        """Return up to ``limit`` files of the organisation, or of one repository, matching."""
+        ...
+
 
 # Cached by commit SHA, whose content never changes, so an archive never goes stale.
 class GitHubCLI:
@@ -119,7 +134,7 @@ class GitHubCLI:
 
     def latest_release(self, repository: str) -> str:
         """Return the tag of a repository's latest release."""
-        tag = self._api(f"repos/{repository}/releases/latest", "--jq", ".tag_name")
+        tag = self._gh("api", f"repos/{repository}/releases/latest", "--jq", ".tag_name")
         if not tag.strip():
             raise CliError(f"{repository} has no release; name a tag with --to.")
         return tag.decode().strip()
@@ -127,8 +142,11 @@ class GitHubCLI:
     def resolve(self, repository: str, tag: str) -> str:
         """Return the commit a tag points to."""
         sha = (
-            self._api(
-                f"repos/{repository}/commits/{tag}", "-H", "Accept: application/vnd.github.sha"
+            self._gh(
+                "api",
+                f"repos/{repository}/commits/{tag}",
+                "-H",
+                "Accept: application/vnd.github.sha",
             )
             .decode()
             .strip()
@@ -153,19 +171,44 @@ class GitHubCLI:
             variables = ["-f", f"organisation={organisation}"]
             if cursor is not None:
                 variables += ["-f", f"cursor={cursor}"]
-            raw = self._api("graphql", "-f", f"query={_REPOSITORIES_QUERY}", *variables)
+            raw = self._gh("api", "graphql", "-f", f"query={_REPOSITORIES_QUERY}", *variables)
             page = _repositories_page(raw, organisation)
             found += [node.snapshot() for node in page.nodes]
             if not page.page.more:
                 return tuple(found)
             cursor = page.page.cursor
 
+    def search_code(
+        self, organisation: str, query: str, repository: str | None, limit: int
+    ) -> tuple[CodeMatch, ...]:
+        """Return up to ``limit`` files of the organisation, or of one repository, matching."""
+        scope = ["--repo", f"{organisation}/{repository}"] if repository else []
+        raw = self._gh(
+            "search",
+            "code",
+            "--owner",
+            organisation,
+            *scope,
+            "--limit",
+            str(limit),
+            "--json",
+            "repository,path,url,textMatches",
+            "--",  # Everything after it is the query, even a word starting with a dash.
+            query,
+        )
+        try:
+            hits = _HITS.validate_json(raw)
+        except ValidationError as error:
+            message = f"GitHub's search answer was not understood: {one_line(error)}."
+            raise CliError(message) from error
+        return tuple(hit.match() for hit in hits)
+
     def _archive(self, repository: str, commit: str) -> bytes:
         """Return a commit's tarball, from the cache when it holds it."""
         path = self._cache / repository.replace("/", "__") / f"{commit}.tar.gz"
         if path.is_file():
             return path.read_bytes()
-        archive = self._api(f"repos/{repository}/tarball/{commit}")
+        archive = self._gh("api", f"repos/{repository}/tarball/{commit}")
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             partial = path.with_suffix(f".{os.getpid()}.partial")
@@ -175,22 +218,23 @@ class GitHubCLI:
             pass  # A cache that cannot be written only costs a download next time.
         return archive
 
-    def _api(self, *args: str) -> bytes:
-        """Run ``gh api`` and return its output."""
+    def _gh(self, *args: str) -> bytes:
+        """Run ``gh`` and return its output."""
         gh = shutil.which("gh")
         if gh is None:
             raise CliError(f"This needs GitHub access. {GH_INSTALL}")
+        command = " ".join(("gh", *args[:2]))
         try:
             result = subprocess.run(  # noqa: S603 -- a resolved path, arguments from code
-                [gh, "api", *args], capture_output=True, check=False, timeout=_TIMEOUT_SECONDS
+                [gh, *args], capture_output=True, check=False, timeout=_TIMEOUT_SECONDS
             )
         except (OSError, subprocess.TimeoutExpired) as error:
-            raise CliError(f"`gh api {args[0]}` did not run: {error}.") from error
+            raise CliError(f"`{command}` did not run: {error}.") from error
         if result.returncode != 0:
             message = result.stderr.decode(errors="replace").strip() or "no output"
             status = _HTTP_STATUS.search(message)
             hint = f" ({_HINTS[status.group(1)]})" if status and status.group(1) in _HINTS else ""
-            raise CliError(f"`gh api {args[0]}` failed: {message}{hint}.")
+            raise CliError(f"`{command}` failed: {message}{hint}.")
         return result.stdout
 
 
@@ -354,3 +398,40 @@ def _repositories_page(raw: bytes, organisation: str) -> _Repositories:
     if answer.data is None or answer.data.organization is None:
         raise CliError(f"No organisation `{organisation}` is visible to your `gh` login.")
     return answer.data.organization.repositories
+
+
+class _HitRepository(FrozenModel):
+    """The repository of a search hit; its other fields are not needed."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    name: str = Field(alias="nameWithOwner", description="``owner/name``.")
+
+
+class _TextMatch(FrozenModel):
+    """One passage of a search hit; its other fields are not needed."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    fragment: str = Field(description="The passage.")
+
+
+class _Hit(FrozenModel):
+    """One file ``gh search code --json`` returns."""
+
+    repository: _HitRepository = Field(description="Its repository.")
+    path: str = Field(description="Its path.")
+    url: str = Field(description="Its page on GitHub.")
+    text_matches: tuple[_TextMatch, ...] = Field(alias="textMatches", description="Its passages.")
+
+    def match(self) -> CodeMatch:
+        """Return the hit as the rest of graftkit sees it."""
+        return CodeMatch(
+            repository=self.repository.name.partition("/")[2],
+            path=self.path,
+            url=self.url,
+            fragments=tuple(text.fragment for text in self.text_matches),
+        )
+
+
+_HITS = TypeAdapter(tuple[_Hit, ...])

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from graftkit._core.github import Fetcher, Repository, RepositorySnapshot
+from graftkit._core.github import CodeMatch, Fetcher, Repository, RepositorySnapshot
 from graftkit._core.models import FrozenModel
 from graftkit._core.readme import for_agents
 from graftkit._core.settings import Settings
 from graftkit._core.skills.generate import SkillCommand, skill_commands
+
+SEARCH_LIMIT = 30
+"""How many files ``org search`` returns unless told otherwise; ``gh search code``'s default."""
 
 
 class RepositoryEntry(Repository):
@@ -44,6 +47,14 @@ def org_map(settings: Settings, github: Fetcher) -> OrgMap:
             if not repository.archived
         ),
     )
+
+
+def search(
+    settings: Settings, github: Fetcher, query: str, repository: str | None, limit: int | None
+) -> tuple[CodeMatch, ...]:
+    """Return the files of the configured organisation, or one repository, matching a query."""
+    organisation = settings.require("organisation")
+    return github.search_code(organisation, query, repository, limit or SEARCH_LIMIT)
 
 
 def _entry(repository: RepositorySnapshot) -> RepositoryEntry:
