@@ -17,6 +17,9 @@ from graftkit._core.skills.harness import CANONICAL_DIR
 from graftkit._core.skills.lock import Lock
 from graftkit._core.skills.resolve import LICENSES_DIR, Resolution
 
+DriftState = Literal["missing", "modified"]
+"""How a managed skill differs from its lock entry."""
+
 
 class SkillChange(FrozenModel):
     """One change to a managed skill."""
@@ -31,7 +34,7 @@ class Drift(FrozenModel):
 
     name: str = Field(description="The skill.")
     source: str = Field(description="The source that owns it.")
-    state: Literal["missing", "modified"] = Field(description="How it differs.")
+    state: DriftState = Field(description="How it differs.")
 
 
 def drift(root: Path, lock: Lock | None) -> list[Drift]:

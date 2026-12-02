@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import shutil
 import subprocess
 import tarfile
@@ -15,7 +16,7 @@ import pytest
 from cli_interview_kit import CliError
 
 from graftkit._core import github
-from graftkit._core.github import GitHubCLI, select_files
+from graftkit._core.github import GitHubCLI, json_fields, select_files
 
 SHA = "a" * 40
 
@@ -211,7 +212,8 @@ def test_organisation_repositories_page_through_graphql(monkeypatch: pytest.Monk
         return _page([_node("a", permission="ADMIN", readme=readme), _node("b")], "next")
 
     calls = _answering(monkeypatch, answer)
-    found = GitHubCLI().organisation_repositories("acme", files=True)
+    snapshots = GitHubCLI().organisation_repositories("acme", files=True)
+    found = [snapshot.repository for snapshot in snapshots]
     assert [(r.name, r.permission, r.archived, r.branch, r.commit) for r in found] == [
         ("a", "ADMIN", False, "main", SHA),
         ("b", "READ", True, "main", SHA),
@@ -220,7 +222,7 @@ def test_organisation_repositories_page_through_graphql(monkeypatch: pytest.Monk
     assert found[0].description == "About a."
     assert found[1].description == ""
     assert found[0].topics == ("cli",)
-    assert [(r.readme, r.skill) for r in found] == [("# a", None), (None, None), (None, None)]
+    assert [(s.readme, s.skill) for s in snapshots] == [("# a", None), (None, None), (None, None)]
     assert [call[2] for call in calls] == ["graphql", "graphql"]
     assert "organisation=acme" in calls[0]
     assert "files=true" in calls[0]
@@ -333,3 +335,19 @@ def test_a_failed_search_says_which_command_and_why(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(subprocess, "run", refuse)
     with pytest.raises(CliError, match=r"`gh search code` failed: .*\(rate limited"):
         _ = GitHubCLI().search_code("acme", "x", None, 30)
+
+
+def test_the_query_asks_for_exactly_the_fields_a_repository_node_has() -> None:
+    nodes = github._REPOSITORIES_QUERY.split("nodes {", 1)[1]
+    depth, selected = 0, []
+    for line in nodes.splitlines():
+        if depth == 0 and (word := re.match(r"\s*(\w+)", line)):
+            selected.append(word.group(1))
+        depth += line.count("{") - line.count("}")
+        if depth < 0:
+            break
+    assert set(selected) == set(github._Node.model_fields)
+
+
+def test_json_fields_are_the_model_s_aliases() -> None:
+    assert json_fields(github._Hit) == "repository,path,url,textMatches"

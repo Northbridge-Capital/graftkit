@@ -107,3 +107,11 @@ def test_doctor_warns_about_a_readme_without_the_for_agents_section(
     section = "- **Provides:** a.\n- **Concepts:** b.\n- **Entry points:** c.\n"
     _ = (root / "README.md").write_text(f"# tools\n\n## For agents\n\n{section}")
     assert "has the For agents section" in run(root, "doctor").out
+
+
+@pytest.mark.usefixtures("tools")
+def test_doctor_fails_on_an_invalid_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GRAFTKIT_ORGANISATION", "not an org/")
+    result = run(None, "doctor")
+    assert result.code == 1
+    assert "doctor found problems: settings" in result.err

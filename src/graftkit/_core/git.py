@@ -12,7 +12,7 @@ from cli_interview_kit import CliError
 from pydantic import Field, ValidationError
 
 from graftkit._core.errors import one_line
-from graftkit._core.github import Permission
+from graftkit._core.github import Permission, json_fields
 from graftkit._core.models import FrozenModel
 from graftkit._core.process import run_program
 
@@ -157,7 +157,7 @@ class _Access(FrozenModel):
 def _require_write(repository: str | None, cwd: Path | None = None) -> None:
     """Fail, before anything is written, unless the person may push to the repository."""
     named = [repository] if repository else []
-    raw = _run("gh", "repo", "view", *named, "--json", "nameWithOwner,viewerPermission", cwd=cwd)
+    raw = _run("gh", "repo", "view", *named, "--json", json_fields(_Access), cwd=cwd)
     try:
         access = _Access.model_validate_json(raw)
     except ValidationError as error:

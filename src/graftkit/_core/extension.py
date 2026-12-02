@@ -24,9 +24,10 @@ from graftkit._core.root import Repo
 ENTRY_POINT_GROUP = f"{CLI_NAME}.extensions"
 """The entry point group an extension is published in."""
 
-# The core follows its own standard (module name = command name); `help` is argparse's.
+# The core follows its own standard (module = command, `_` = helper); `help` is argparse's.
 RESERVED = frozenset(
-    {info.name for info in pkgutil.iter_modules(core_commands.__path__)} | {"help"}
+    {info.name for info in pkgutil.iter_modules(core_commands.__path__) if info.name[0] != "_"}
+    | {"help"}
 )
 """Top-level command names that belong to the core in every repository."""
 

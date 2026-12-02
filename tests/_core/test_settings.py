@@ -10,7 +10,7 @@ from cli_interview_kit import CliError
 
 from graftkit._core.root import Repo
 from graftkit._core.settings import CONFIG_ENV, Settings, load_settings, user_config_path
-from graftkit.testing import run
+from graftkit.testing import FakeGitHub, run
 
 from builders import CORE
 
@@ -46,9 +46,9 @@ def test_require_says_how_to_set_it() -> None:
 @pytest.mark.parametrize(
     ("layer", "message"),
     [
-        ("user", "Invalid settings in"),
-        ("user-toml", "Cannot read"),
-        ("env", "Invalid settings in the environment"),
+        ("user", r"Invalid setting: unknown = `x` in .*user\.toml: Extra inputs"),
+        ("user-toml", r"user\.toml is not valid TOML"),
+        ("env", r"content_repository = `not a repository` in GRAFTKIT_CONTENT_REPOSITORY"),
     ],
 )
 def test_invalid_layers(
@@ -86,12 +86,11 @@ def test_commands_explain_a_missing_setting(graftkit_root: Callable[[str], Path]
     assert "`content_repository` is not set" in result.err
 
 
-def test_bad_user_config_outside_a_root(
-    bare: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    from graftkit._core.launcher import main
-
+def test_a_bad_user_config_fails_only_the_commands_that_read_settings(bare: Path) -> None:
     _ = bare.write_text("[broken\n")
-    monkeypatch.chdir(tmp_path)
-    assert main(["describe"]) == 0
-    assert "Cannot read" in capsys.readouterr().err
+    described = run(None, "describe")
+    assert described.code == 0
+    assert "not valid TOML" not in described.err
+    listed = run(None, "org", "repos", github=FakeGitHub())
+    assert listed.code == 1
+    assert listed.err.count("user.toml is not valid TOML") == 1

@@ -31,6 +31,16 @@ def test_repos_lists_what_the_person_can_see(github: FakeGitHub) -> None:
     assert "Shared tools." in result.out
 
 
+def test_repos_shows_no_access_when_github_does_not_say(github: FakeGitHub) -> None:
+    github.add_repository("acme", "quiet", permission=None)
+    document = json.loads(run(None, "org", "repos", "--json", github=github).out)
+    assert [(entry["name"], entry["permission"]) for entry in document] == [
+        ("old", "READ"),
+        ("quiet", None),
+        ("tools", "WRITE"),
+    ]
+
+
 def test_repos_as_json(github: FakeGitHub) -> None:
     published = github.publish("acme/tools", "v1", {"README.md": b"x"})
     document = json.loads(run(None, "org", "repos", "--json", github=github).out)
@@ -66,7 +76,9 @@ def test_an_invalid_organisation_setting_is_refused(monkeypatch: pytest.MonkeyPa
     monkeypatch.setenv("GRAFTKIT_ORGANISATION", "not an org/")
     result = run(None, "org", "repos", github=FakeGitHub())
     assert result.code == 1
-    assert "Invalid settings in the environment: organisation" in result.err
+    assert result.err.count("Invalid setting") == 1
+    assert "organisation = `not an org/` in GRAFTKIT_ORGANISATION" in result.err
+    assert "is not set" not in result.err
 
 
 def _published_root(github: FakeGitHub) -> str:
@@ -96,10 +108,10 @@ def test_map_reads_each_repository_s_readme_and_generated_skill(github: FakeGitH
     assert result.code == 0, result.err
     document = json.loads(result.out)
     assert document["organisation"] == "acme"
-    assert [entry["name"] for entry in document["repositories"]] == ["site", "tools"]
+    assert [entry["repository"]["name"] for entry in document["repositories"]] == ["site", "tools"]
     site, tools = document["repositories"]
-    assert (site["commit"], site["for_agents"], site["commands"]) == (None, None, [])
-    assert tools["commit"] == published
+    assert (site["repository"]["commit"], site["for_agents"], site["commands"]) == (None, None, [])
+    assert tools["repository"]["commit"] == published
     assert tools["for_agents"] == SECTION
     assert tools["commands"] == [
         {
@@ -284,7 +296,10 @@ def test_a_failed_clone_stops_and_says_why_and_running_it_again_continues(
     clones.git.unreachable.add("acme/tools")
     result = clones.run("clone")
     assert result.code == 1
-    assert "`gh repo clone` failed:" in result.err
+    assert "Cloned site" in result.out + result.err
+    assert (
+        "Cloning tools failed, so the rest were not cloned: `gh repo clone` failed:" in result.err
+    )
     assert (clones.work / "site").exists()
     assert not (clones.work / "tools").exists()
     clones.git.unreachable.clear()

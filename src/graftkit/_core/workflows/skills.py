@@ -23,11 +23,11 @@ from graftkit._core.models import FrozenModel
 from graftkit._core.root import Repo
 from graftkit._core.skills.catalog import vendor_skills
 from graftkit._core.skills.content import content_hash, read_folder, write_folder
-from graftkit._core.skills.edit import child_table, edit_sources, names, set_names
 from graftkit._core.skills.generate import GENERATED_SKILL
 from graftkit._core.skills.harness import CANONICAL_DIR, HarnessName
 from graftkit._core.skills.install import (
     Drift,
+    DriftState,
     SkillChange,
     apply_install,
     drift,
@@ -37,6 +37,7 @@ from graftkit._core.skills.links import LinkPlan, apply_links, plan_links, skill
 from graftkit._core.skills.lock import Lock, fingerprint, load_lock, save_lock
 from graftkit._core.skills.resolve import Resolution, load_catalog, resolve
 from graftkit._core.skills.spec import SKILL_FILE, Finding, check_skill
+from graftkit._core.tomlfile import child_table, edit_toml, names, set_names
 
 SKILL_TEMPLATE = """\
 ---
@@ -51,22 +52,18 @@ references/ and link to it, e.g. [the details](references/details.md). -->
 """
 
 
-class _Report(FrozenModel):
-    """Base for the workflow's reports: immutable."""
-
-
-class SkillRow(_Report):
+class SkillRow(FrozenModel):
     """One skill as ``status`` shows it."""
 
     name: str = Field(description="The skill.")
     origin: str = Field(description="The source that owns it, or ``local``.")
     version: str | None = Field(description="The source's tag; None for a local skill.")
-    state: Literal["ok", "missing", "modified"] = Field(description="Against the lock.")
+    state: Literal["ok"] | DriftState = Field(description="Against the lock.")
     links_pending: bool = Field(description="Whether a harness's link is out of step.")
     findings: tuple[Finding, ...] = Field(description="Validation findings; local skills only.")
 
 
-class Status(_Report):
+class Status(FrozenModel):
     """The root's skills, offline."""
 
     harnesses: tuple[HarnessName, ...] = Field(description="The harnesses the root serves.")
@@ -78,7 +75,7 @@ class Status(_Report):
     )
 
 
-class SyncReport(_Report):
+class SyncReport(FrozenModel):
     """What a sync did, or (with ``check``) would do."""
 
     check: bool = Field(description="Whether nothing was written.")
@@ -91,7 +88,7 @@ class SyncReport(_Report):
     problems: tuple[str, ...] = Field(description="Why the root is not in step; empty if it is.")
 
 
-class UpdateReport(_Report):
+class UpdateReport(FrozenModel):
     """The pins an update moved, and the sync that followed."""
 
     moves: tuple[tuple[str, str, str], ...] = Field(description="``(source, from, to)``.")
@@ -101,7 +98,7 @@ class UpdateReport(_Report):
     )
 
 
-class VendorRow(_Report):
+class VendorRow(FrozenModel):
     """One allow-listed vendor."""
 
     name: str = Field(description="The vendor.")
@@ -111,7 +108,7 @@ class VendorRow(_Report):
     description: str = Field(description="What it provides.")
 
 
-class Vendors(_Report):
+class Vendors(FrozenModel):
     """The allow-list at the pinned content release."""
 
     repository: str = Field(description="The content repository.")
@@ -135,9 +132,7 @@ class SkillsWorkflow:
         root = self.repo.root
         lock = load_lock(root)
         owned = lock.managed() if lock else {}
-        states: dict[str, Literal["missing", "modified"]] = {
-            d.name: d.state for d in drift(root, lock)
-        }
+        states: dict[str, DriftState] = {d.name: d.state for d in drift(root, lock)}
         links = plan_links(root, self.skills.harnesses, skill_names(root))
         pending = {change.path.rsplit("/", 1)[1] for change in links.changes}
         rows: list[SkillRow] = []
@@ -388,7 +383,12 @@ class SkillsWorkflow:
         """Edit the sources, install, and sync; a bad edit leaves graftkit.toml unchanged."""
         path = self.repo.root / CONFIG_FILE
         original = path.read_text(encoding="utf-8")
-        edit_sources(self.repo.root, change)
+        edit_toml(
+            path,
+            lambda document: change(
+                child_table(child_table(document, "skills"), "sources", super_table=True)
+            ),
+        )
         try:
             edited = SkillsWorkflow(Repo.load(self.repo.root), self.github, self.generated)
             lock = load_lock(edited.repo.root)

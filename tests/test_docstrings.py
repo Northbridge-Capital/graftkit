@@ -177,8 +177,11 @@ def _returns_a_value(function: ast.FunctionDef) -> bool:
 
 
 def _is_property(function: ast.FunctionDef) -> bool:
-    """Whether a function is a property."""
-    return any(isinstance(d, ast.Name) and d.id == "property" for d in function.decorator_list)
+    """Whether a function is a property, cached or not."""
+    return any(
+        isinstance(d, ast.Name) and d.id in {"property", "cached_property"}
+        for d in function.decorator_list
+    )
 
 
 def _is_exception(name: str) -> bool:

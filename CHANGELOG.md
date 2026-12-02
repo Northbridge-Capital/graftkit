@@ -14,7 +14,8 @@ version).
   `organisation` setting.
 - `graftkit org map`: what each repository of the organisation offers others (its README's
   `## For agents` section) and its commands (from its generated skill), for people and, with
-  `--json`, for agents.
+  `--json`, for agents (each entry: the repository as `org repos` gives it, `for_agents`,
+  `commands`).
 - `graftkit org search QUERY`: GitHub's code search across the organisation's repositories you
   can read (`--repo`, `--limit`, `--json`).
 - `graftkit org clone [--into DIR]` clones every repository you can see that the folder lacks,
@@ -38,7 +39,6 @@ version).
 - **Breaking:** `graftkit.testing.run` takes `git=` (a `FakeGit`, or any object with its
   methods) in place of `publisher=`, since it now covers clones and fast-forwards too.
 
-- GitHub access moved from `graftkit._core.skills.fetch` to `graftkit._core.github` (internal).
 - A missing setting's message no longer suggests an `owner/name` value for every setting, and
   points to `graftkit config`.
 - `graftkit init` asks for the content repository with the question `graftkit config` derives
@@ -50,6 +50,13 @@ version).
   `Concepts`, `Entry points`) that `org map` shows; a warning never fails `doctor`.
 - git, gh and uv run one way everywhere: the same timeout, and a missing program's message
   says how to install it, in `doctor` and in every command.
+- Settings are read when a command needs them: an invalid setting fails that command once,
+  naming the setting, its value and where it is set, instead of a warning on every command and
+  then "not set"; `graftkit doctor` checks them. Every TOML file that does not read says so
+  the same way, with its path.
+- `org clone` says what it cloned before a failed clone stops it.
+- `FakeGitHub.add_repository` accepts `permission=None`, for a repository whose access GitHub
+  does not report.
 
 ## [0.2.0] - 2026-12-01
 
