@@ -22,6 +22,7 @@ from graftkit._core.context import Context
 from graftkit._core.extension import Extension
 from graftkit._core.github import (
     CACHE_ENV,
+    CodeMatch,
     Fetcher,
     Permission,
     RepositorySnapshot,
@@ -172,6 +173,8 @@ class FakeGitHub:
         Return the files under some folders at a commit.
     organisation_repositories
         Return an organisation's repositories, by name.
+    search_code
+        Return the files of an organisation's repositories that contain a text.
     """
 
     def __init__(self) -> None:
@@ -351,3 +354,48 @@ class FakeGitHub:
                 )
             )
         return tuple(found)
+
+    def search_code(
+        self, organisation: str, query: str, repository: str | None, limit: int
+    ) -> tuple[CodeMatch, ...]:
+        """Return the files of an organisation's repositories that contain a text.
+
+        Searches the files last published to each repository added with ``add_repository``,
+        ignoring case; each line holding the text is a fragment.
+
+        Parameters
+        ----------
+        organisation
+            The organisation's login.
+        query
+            The text to find.
+        repository
+            Only this repository, by name; None for all of them.
+        limit
+            The most files to return.
+
+        Returns
+        -------
+        The matching files, by repository and path.
+        """
+        found: list[CodeMatch] = []
+        for snapshot in self.organisation_repositories(organisation):
+            if repository not in (None, snapshot.name) or snapshot.commit is None:
+                continue
+            for path, data in sorted(self.commits[snapshot.commit].items()):
+                lines = [
+                    line
+                    for line in data.decode(errors="replace").splitlines()
+                    if query.lower() in line.lower()
+                ]
+                if lines:
+                    found.append(
+                        CodeMatch(
+                            repository=snapshot.name,
+                            path=path,
+                            url=f"https://github.com/{organisation}/{snapshot.name}/blob/"
+                            f"{snapshot.commit}/{path}",
+                            fragments=tuple(lines),
+                        )
+                    )
+        return tuple(found[:limit])

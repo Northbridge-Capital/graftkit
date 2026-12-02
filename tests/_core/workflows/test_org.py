@@ -117,3 +117,44 @@ def test_map_for_people(github: FakeGitHub) -> None:
     assert "- **Provides:** shared tools." in result.out
     assert "Commands: graftkit deploy" in result.out
     assert "old" not in result.out
+
+
+def test_search_finds_text_in_the_repositories_the_person_can_read(github: FakeGitHub) -> None:
+    _ = _published_root(github)
+    github.add_repository("acme", "site")
+    _ = github.publish("acme/site", "v1", {"deploy.sh": b"echo hi\n./deploy --all\n"})
+    result = run(None, "org", "search", "Deploy", github=github)
+    assert result.code == 0, result.err
+    assert "site/deploy.sh" in result.out
+    assert "./deploy --all" in result.out
+    assert "tools/.agents/skills/graftkit/SKILL.md" in result.out
+    narrowed = json.loads(
+        run(None, "org", "search", "deploy", "--repo", "site", "--json", github=github).out
+    )
+    assert [(m["repository"], m["path"], m["fragments"]) for m in narrowed] == [
+        ("site", "deploy.sh", ["./deploy --all"])
+    ]
+    capped = run(None, "org", "search", "deploy", "--limit", "1", "--json", github=github).out
+    assert len(json.loads(capped)) == 1
+
+
+def test_search_says_when_nothing_matched(github: FakeGitHub) -> None:
+    result = run(None, "org", "search", "nowhere", github=github)
+    assert result.code == 0, result.err
+    assert "No file matched." in result.err
+
+
+@pytest.mark.parametrize(
+    ("option", "value", "message"),
+    [
+        ("--repo", "acme/tools", "`acme/tools` is not a repository name; give it without"),
+        ("--limit", "0", "`0` is not a whole number above zero"),
+        ("--limit", "many", "`many` is not a whole number above zero"),
+    ],
+)
+def test_search_refuses_an_invalid_option(
+    github: FakeGitHub, option: str, value: str, message: str
+) -> None:
+    result = run(None, "org", "search", "x", option, value, github=github)
+    assert result.code == 2
+    assert message in result.err

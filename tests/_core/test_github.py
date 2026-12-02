@@ -1,4 +1,4 @@
-"""Reading GitHub through ``gh api``: answers, errors, the archive cache and tar safety."""
+"""Reading GitHub through ``gh``: answers, errors, the archive cache and tar safety."""
 
 from __future__ import annotations
 
@@ -187,7 +187,7 @@ def _page(nodes: list[dict[str, Any]], cursor: str | None) -> bytes:
     return json.dumps({"data": {"organization": {"repositories": repositories}}}).encode()
 
 
-def _graphql(
+def _answering(
     monkeypatch: pytest.MonkeyPatch, answer: Callable[[list[str]], bytes]
 ) -> list[list[str]]:
     calls: list[list[str]] = []
@@ -203,14 +203,14 @@ def _graphql(
     return calls
 
 
-def test_organisation_repositories_page_through_graphql(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_organisation_repositories_page_through_answering(monkeypatch: pytest.MonkeyPatch) -> None:
     def answer(command: list[str]) -> bytes:
         if "cursor=next" in command:
             return _page([_node("c", permission=None, head=None, readme={})], None)
         readme = {"text": "# a", "truncated": False}
         return _page([_node("a", permission="ADMIN", readme=readme), _node("b")], "next")
 
-    calls = _graphql(monkeypatch, answer)
+    calls = _answering(monkeypatch, answer)
     found = GitHubCLI().organisation_repositories("acme")
     assert [(r.name, r.permission, r.archived, r.commit) for r in found] == [
         ("a", "ADMIN", False, SHA),
@@ -241,13 +241,62 @@ def test_organisation_repositories_page_through_graphql(monkeypatch: pytest.Monk
 def test_an_unexpected_organisation_answer_fails_loudly(
     monkeypatch: pytest.MonkeyPatch, raw: bytes, message: str
 ) -> None:
-    _ = _graphql(monkeypatch, lambda command: raw)
+    _ = _answering(monkeypatch, lambda command: raw)
     with pytest.raises(CliError, match=message):
         _ = GitHubCLI().organisation_repositories("acme")
 
 
 def test_a_file_github_cut_short_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
     readme = {"text": "# a, in part", "truncated": True}
-    _ = _graphql(monkeypatch, lambda command: _page([_node("a", readme=readme)], None))
+    _ = _answering(monkeypatch, lambda command: _page([_node("a", readme=readme)], None))
     with pytest.raises(CliError, match=r"GitHub cut a's README\.md short"):
         _ = GitHubCLI().organisation_repositories("acme")
+
+
+def _hit(repository: str, path: str, *fragments: str) -> dict[str, Any]:
+    return {
+        "repository": {"nameWithOwner": f"acme/{repository}", "isPrivate": True},
+        "path": path,
+        "url": f"https://github.com/acme/{repository}/blob/{SHA}/{path}",
+        "textMatches": [{"fragment": f, "matches": [], "type": "FileContent"} for f in fragments],
+    }
+
+
+def test_search_code_runs_gh_search_and_reads_its_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    answer = json.dumps([_hit("tools", "cli.py", "def deploy():", "deploy()")]).encode()
+    calls = _answering(monkeypatch, lambda command: answer)
+    found = GitHubCLI().search_code("acme", "-deploy", "tools", 5)
+    assert [(m.repository, m.path, m.fragments) for m in found] == [
+        ("tools", "cli.py", ("def deploy():", "deploy()"))
+    ]
+    assert found[0].url == f"https://github.com/acme/tools/blob/{SHA}/cli.py"
+    assert calls[0][1:9] == [
+        "search",
+        "code",
+        "--owner",
+        "acme",
+        "--repo",
+        "acme/tools",
+        "--limit",
+        "5",
+    ]
+    assert calls[0][-2:] == ["--", "-deploy"]
+    _ = GitHubCLI().search_code("acme", "x", None, 30)
+    assert "--repo" not in calls[1]
+
+
+def test_a_search_answer_that_does_not_parse_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
+    _ = _answering(monkeypatch, lambda command: b'[{"path": "cli.py"}]')
+    with pytest.raises(CliError, match="search answer was not understood"):
+        _ = GitHubCLI().search_code("acme", "x", None, 30)
+
+
+def test_a_failed_search_says_which_command_and_why(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(command: Sequence[str], **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
+        error = b"HTTP 403: API rate limit exceeded for user ID 1."
+        return subprocess.CompletedProcess(list(command), 1, stdout=b"", stderr=error)
+
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/gh")
+    monkeypatch.setattr(subprocess, "run", refuse)
+    with pytest.raises(CliError, match=r"`gh search code` failed: .*\(rate limited"):
+        _ = GitHubCLI().search_code("acme", "x", None, 30)

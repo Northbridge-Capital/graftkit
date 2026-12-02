@@ -292,6 +292,35 @@
       "interview": null
     },
     {
+      "command": "graftkit org search",
+      "origin": "core",
+      "help": "Search the code of the repositories you can read.",
+      "agent": "run",
+      "options": [
+        {
+          "flag": "query",
+          "kind": "positional",
+          "help": "What to search for."
+        },
+        {
+          "flag": "--repo",
+          "kind": "value",
+          "help": "Search only this repository of the organisation."
+        },
+        {
+          "flag": "--limit",
+          "kind": "value",
+          "help": "The most files to show; default 30."
+        },
+        {
+          "flag": "--json",
+          "kind": "switch",
+          "help": "Print the matching files as JSON."
+        }
+      ],
+      "interview": null
+    },
+    {
       "command": "graftkit skills status",
       "origin": "core",
       "help": "Show every skill, where it comes from, and what needs attention.",

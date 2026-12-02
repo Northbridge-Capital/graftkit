@@ -14,8 +14,13 @@ VERSION = r"^\d+\.\d+\.\d+$"
 TAG = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
 """A release tag."""
 
-REPOSITORY = r"^[\w.-]+/[\w.-]+$"
+_REPOSITORY_PART = r"[\w.-]+"
+
+REPOSITORY = f"^{_REPOSITORY_PART}/{_REPOSITORY_PART}$"
 """A GitHub repository as ``owner/name``."""
+
+REPOSITORY_NAME = f"^{_REPOSITORY_PART}$"
+"""A GitHub repository's name, without its owner."""
 
 ORGANISATION = r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"
 """A GitHub organisation's login."""

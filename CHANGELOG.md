@@ -14,11 +14,13 @@ version).
 - `graftkit org map`: what each repository of the organisation offers others (its README's
   `## For agents` section) and its commands (from its generated skill), for people and, with
   `--json`, for agents.
-- The generated `graftkit` skill points agents to `graftkit org map --json` for anything beyond
-  the repository.
-- `FakeGitHub.add_repository` and `FakeGitHub.organisation_repositories`, so extensions can test
-  against an organisation in memory; a repository's README and generated skill are those of the
-  commit last published to it.
+- `graftkit org search QUERY`: GitHub's code search across the organisation's repositories you
+  can read (`--repo`, `--limit`, `--json`).
+- The generated `graftkit` skill points agents to `graftkit org map --json`, then
+  `graftkit org search`, for anything beyond the repository.
+- `FakeGitHub.add_repository`, `FakeGitHub.organisation_repositories` and
+  `FakeGitHub.search_code`, so extensions can test against an organisation in memory; a
+  repository's files are those of the commit last published to it.
 
 ### Changed
 

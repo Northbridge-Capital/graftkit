@@ -30,7 +30,7 @@ commands/      declarations and rendering only, one module per command
 workflows/     what the commands do: take values, return reports, never print
 conformance    the command standard, for the core and every extension
 agent          the agent policy annotation
-github         GitHub through gh: releases, archives, an organisation's repositories
+github         GitHub through gh: releases, archives, an organisation's repositories, code search
 readme         the README's For agents section, which the map shows
 extension      loading extensions from entry points; Extension.from_package
 config, settings, root, identity, patterns, models
@@ -98,6 +98,10 @@ testing/       public test helpers and the pytest plugin
 - **`org map` has no cache.** One GraphQL query per 100 repositories returns the metadata and
   both files at each head, which is a few seconds at an organisation's size. A cache keyed by
   each repository's head is the next step if the map is measurably slow.
+- **`org search` is GitHub's code search,** with its limits: the default branch only,
+  repositories GitHub has indexed (a new or rarely changed one may be missing), and a quota of
+  about ten searches a minute. An index of its own would lift them, but is built only if
+  GitHub's search measurably falls short.
 - **Python extensions only.** The extension mechanism is Python entry points; another
   language's commands can be wrapped by a Python command.
 

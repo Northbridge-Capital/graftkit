@@ -129,6 +129,7 @@ graftkit org repos          # the repositories you can see, and your access to e
 graftkit org repos --json   # the same, for agents
 graftkit org map            # what each repository offers others, and its commands
 graftkit org map --json     # the same, for agents
+graftkit org search "def deploy" --repo tools --limit 10   # code you can read, via GitHub's search
 ```
 
 The map reads each repository's GitHub description and topics, its README's `## For agents`
