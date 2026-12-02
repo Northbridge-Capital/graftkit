@@ -57,9 +57,37 @@ def test_core_root_pinned_elsewhere_delegates_to_uvx(
     runner = Recorder(code=7)
     assert main(["doctor"], runner) == 7
     [(command, env)] = runner.calls
-    assert command == ["uvx", "--from", "graftkit==9.9.9", "graftkit", "doctor"]
+    assert command == ["/usr/bin/uvx", "--from", "graftkit==9.9.9", "graftkit", "doctor"]
     assert env[DELEGATED_ENV] == "1"
     assert env[ROOT_ENV] == str(root.resolve())
+
+
+@pytest.mark.usefixtures("tools")
+def test_an_older_pin_that_rejects_the_command_says_how_to_move_it(
+    graftkit_root: Callable[[str], Path],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = graftkit_root('[cli]\ncore = "0.0.1"\n')
+    monkeypatch.chdir(root)
+    assert main(["org", "repos"], Recorder(code=2)) == 2
+    err = " ".join(capsys.readouterr().err.split())
+    assert "pins graftkit 0.0.1, older than the" in err
+    assert f'[cli] core = "{__version__}" in graftkit.toml' in err
+
+
+@pytest.mark.usefixtures("tools")
+@pytest.mark.parametrize(("pin", "code"), [("0.0.1", 1), ("9.9.9", 2)])
+def test_no_pin_hint_unless_an_older_pin_rejects_the_usage(
+    graftkit_root: Callable[[str], Path],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    pin: str,
+    code: int,
+) -> None:
+    monkeypatch.chdir(graftkit_root(f'[cli]\ncore = "{pin}"\n'))
+    assert main(["org", "repos"], Recorder(code=code)) == code
+    assert "move the pin" not in capsys.readouterr().err
 
 
 def test_core_root_pinned_to_this_version_runs_here(
@@ -80,7 +108,15 @@ def test_extension_root_delegates_to_its_environment(
     runner = Recorder()
     _ = main(["--root", str(root), "hello"], runner)
     [(command, _env)] = runner.calls
-    expected = ["uv", "run", "--project", str(root.resolve()), "--frozen", "graftkit", "hello"]
+    expected = [
+        "/usr/bin/uv",
+        "run",
+        "--project",
+        str(root.resolve()),
+        "--frozen",
+        "graftkit",
+        "hello",
+    ]
     assert command == expected
 
 

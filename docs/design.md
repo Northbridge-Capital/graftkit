@@ -17,6 +17,24 @@ graftkit <args>                         launcher.main
 A broken `graftkit.toml` or extension never stops the core: `Context` records the problem,
 the core commands still run, and `doctor` reports it.
 
+## Where to run your agent
+
+graftkit is built around one repository at a time: its root pins the core, and its skills and
+commands are that repository's. So an agent (Claude Code, Codex, pi, your own harness) starts
+in the repository it changes, and reaches the others through graftkit:
+
+- **Start in the repository you change.** The agent then loads exactly its skills, and its
+  generated `graftkit` skill lists exactly its commands.
+- **Find other repositories with `graftkit org map --json`** (what each provides, and its
+  commands) and their code with `graftkit org search`, within what the person can read.
+- **Open another repository only when the task needs its code,** read-only, for example with
+  Claude Code's `--add-dir ../other`.
+- **Not in the folder that holds every clone.** It is no root, so the agent gets no pinned core,
+  no repository commands and no repository skills, and it sees every repository at once.
+
+`org clone` and `org sync` refuse a folder inside a checkout or a root, so the clones are
+never nested in a repository; they live in a folder of their own, such as `~/code/<org>`.
+
 ## Modules
 
 The public API is `graftkit` and `graftkit.testing`; everything else lives in the private

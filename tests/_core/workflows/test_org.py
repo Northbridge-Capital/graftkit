@@ -307,3 +307,24 @@ def test_a_failed_clone_stops_and_says_why_and_running_it_again_continues(
     assert "Already in" in report
     assert "site" in report
     assert "Cloned tools" in report
+
+
+@pytest.mark.parametrize("marker", [".git", "graftkit.toml"])
+@pytest.mark.parametrize("command", ["clone", "sync"])
+def test_clone_and_sync_refuse_a_folder_inside_a_repository(
+    github: FakeGitHub, tmp_path: Path, marker: str, command: str
+) -> None:
+    repository = tmp_path / "repository"
+    (repository / "src").mkdir(parents=True)
+    if marker == ".git":
+        (repository / marker).mkdir()
+    else:
+        _ = (repository / marker).write_text('[cli]\ncore = "0.1.0"\n')
+    clones = Clones(tmp_path, github)
+    into = repository / "src"
+    result = run(None, "org", command, "--into", str(into), github=github, git=clones.git)
+    assert result.code == 1
+    err = " ".join(result.err.split())
+    assert f"is inside {repository.resolve()}, a repository, so the clones would nest" in err
+    assert "--into ~/code/acme" in err
+    assert not clones.git.clones
