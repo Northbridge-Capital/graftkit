@@ -35,6 +35,11 @@ against the **lowest** dependency versions that `pyproject.toml` allows, and a b
   `gh`'s answers faked in the test.
 - **Run commands the way the CLI does:** `graftkit.testing.run` (or the launcher's `run_here`),
   never a hand-built app, so a test exercises the same path a user does.
+- **Scenarios run the installed package.** `tests/scenarios/` builds the wheel, installs it in a
+  new environment, and runs the real `graftkit` in each place it is used (outside a root, a
+  root, a subfolder, an extension root, an older pin, the clones folder). `gh`, `uv` and `uvx`
+  are the offline stand-ins in `tests/scenarios/fake_tools/`, installed as real programs. Add a
+  row to its table when a command's behaviour depends on where it runs.
 - **Every test runs isolated:** the `graftkit_root` fixture keeps the developer's root, user
   config, settings variables and cache out.
 

@@ -13,16 +13,18 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from cli_interview_kit import CliError, Console
+from packaging.version import Version
 
 from graftkit import __version__
 from graftkit._core.app import build_app
 from graftkit._core.config import CliConfig, load_config
 from graftkit._core.context import Context
-from graftkit._core.identity import CLI_NAME, env_var
+from graftkit._core.identity import CLI_NAME, CONFIG_FILE, env_var
 from graftkit._core.process import UV_INSTALL
 from graftkit._core.root import ROOT_ENV, locate
 
 DELEGATED_ENV = env_var("DELEGATED")
+_USAGE_ERROR = 2  # argparse's exit code, e.g. for a command or option it does not know
 
 Runner = Callable[[Sequence[str], Mapping[str, str]], int]
 
@@ -37,8 +39,13 @@ def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int
         if root is not None and not os.environ.get(DELEGATED_ENV):
             delegated = _delegation(root, args)
             if delegated is not None:
+                command, cli = delegated
                 env = {**os.environ, DELEGATED_ENV: "1", ROOT_ENV: str(root)}
-                return (runner or run_delegated)(delegated, env)
+                code = (runner or run_delegated)(command, env)
+                hint = _older_pin_hint(root, cli) if code == _USAGE_ERROR else None
+                if hint is not None:
+                    console.info(hint)
+                return code
     except CliError as error:
         console.error(str(error))
         return 1
@@ -64,8 +71,8 @@ def _pop_root(args: list[str]) -> tuple[Path | None, list[str]]:
 
 
 # A root whose configuration does not load runs here, so ``doctor`` can report it.
-def _delegation(root: Path, args: Sequence[str]) -> list[str] | None:
-    """Return the command that runs the root's pinned core, or None to run here."""
+def _delegation(root: Path, args: Sequence[str]) -> tuple[list[str], CliConfig] | None:
+    """Return the command that runs the root's pinned core and the pin, or None to run here."""
     try:
         config = load_config(root)
     except CliError:
@@ -73,11 +80,23 @@ def _delegation(root: Path, args: Sequence[str]) -> list[str] | None:
     command = _pinned_command(config.cli, root)
     if command is None:
         return None
-    if shutil.which(command[0]) is None:
+    # The path found is the one run: on Windows a bare name would not find a ``.cmd`` shim.
+    program = shutil.which(command[0])
+    if program is None:
         raise CliError(
             f"{root} pins its graftkit version, which runs through `{command[0]}`. {UV_INSTALL}"
         )
-    return [*command, *args]
+    return [program, *command[1:], *args], config.cli
+
+
+def _older_pin_hint(root: Path, cli: CliConfig) -> str | None:
+    """Return how to move a core pin older than this version, which may lack a newer command."""
+    if cli.core is None or Version(cli.core) >= Version(__version__):
+        return None
+    return (
+        f"{root} pins graftkit {cli.core}, older than the {__version__} installed here. If the "
+        f'command or option is newer, move the pin: [cli] core = "{__version__}" in {CONFIG_FILE}.'
+    )
 
 
 def _pinned_command(cli: CliConfig, root: Path) -> list[str] | None:

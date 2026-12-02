@@ -23,8 +23,13 @@ version).
   [--into DIR]` fast-forwards every clean clone of the repository on its default branch and says
   why it skipped the others. A failed clone stops `org clone` after it says what it did clone;
   running it again continues.
-- The generated `graftkit` skill points agents to `graftkit org map --json`, then
-  `graftkit org search`, for anything beyond the repository.
+- The generated `graftkit` skill keeps agents in their repository and points them to
+  `graftkit org map --json`, then `graftkit org search`, for anything beyond it; the design
+  documentation says where to run an agent.
+- `org clone` and `org sync` refuse a folder inside a checkout or a root, so an `org clone` run
+  in a repository no longer clones the organisation into it.
+- When a root pins an older core that rejects a command or option, graftkit says how to move
+  the pin.
 - `graftkit config`: asks for every setting and writes your user config (or, with `--in-root`,
   the root's `[settings]`), keeping comments; `graftkit config show` lists each setting, its value
   and the layer it comes from (`--json` for agents); `graftkit config unset NAME [--in-root]`
