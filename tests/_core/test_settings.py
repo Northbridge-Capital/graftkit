@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from cli_interview_kit import CliError
 
+from graftkit._core.identity import user_folder
 from graftkit._core.root import Repo
 from graftkit._core.settings import SETTINGS_ENV, Settings, load_settings, user_settings_path
 from graftkit.testing import FakeGitHub, run
@@ -71,11 +72,10 @@ def test_invalid_root_settings(graftkit_root: Callable[[str], Path]) -> None:
 
 
 def test_user_settings_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv(SETTINGS_ENV, str(tmp_path / "mine.toml"))
+    assert user_settings_path() == tmp_path / "mine.toml"
     monkeypatch.delenv(SETTINGS_ENV)
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-    assert user_settings_path() == tmp_path / "graftkit" / "config.toml"
-    monkeypatch.delenv("XDG_CONFIG_HOME")
-    assert user_settings_path() == Path.home() / ".config" / "graftkit" / "config.toml"
+    assert user_settings_path() == user_folder("config") / "config.toml"
 
 
 @pytest.mark.usefixtures("bare")

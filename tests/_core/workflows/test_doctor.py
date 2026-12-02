@@ -110,6 +110,13 @@ def test_doctor_warns_about_a_readme_without_the_for_agents_section(
 
 
 @pytest.mark.usefixtures("tools")
+def test_doctor_warns_about_a_root_without_a_readme(graftkit_root: Callable[[str], Path]) -> None:
+    result = run(graftkit_root(CORE), "doctor")
+    assert result.code == 0, result.err
+    assert "no README.md" in result.out
+
+
+@pytest.mark.usefixtures("tools")
 def test_doctor_fails_on_an_invalid_setting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GRAFTKIT_ORGANISATION", "not an org/")
     result = run(None, "doctor")

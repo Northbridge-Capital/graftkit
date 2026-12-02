@@ -21,7 +21,8 @@ version).
 - `graftkit org clone [--into DIR]` clones every repository you can see that the folder lacks,
   with the new `git_name` and `git_email` settings as each clone's identity; `graftkit org sync
   [--into DIR]` fast-forwards every clean clone of the repository on its default branch and says
-  why it skipped the others.
+  why it skipped the others. A failed clone stops `org clone` after it says what it did clone;
+  running it again continues.
 - The generated `graftkit` skill points agents to `graftkit org map --json`, then
   `graftkit org search`, for anything beyond the repository.
 - `graftkit config`: asks for every setting and writes your user config (or, with `--in-root`,
@@ -30,7 +31,10 @@ version).
   removes one.
 - `FakeGitHub.add_repository`, `FakeGitHub.organisation_repositories` and
   `FakeGitHub.search_code`, so extensions can test against an organisation in memory; a
-  repository's files are those of the commit last published to it.
+  repository's files are those of the commit last published to it, and its access may be
+  `None`, as GitHub sometimes reports it.
+- `graftkit doctor` warns when a root's README lacks the `## For agents` section (`Provides`,
+  `Concepts`, `Entry points`) that `org map` shows; a warning never fails `doctor`.
 - `FakeGit` (with `FakeClone` and `PullRequest`) and the `fake_git` fixture: an in-memory git for
   `run(..., git=...)`, so commands that clone, fast-forward or open pull requests are tested
   without running git or `gh`.
@@ -39,7 +43,6 @@ version).
 
 - **Breaking:** `graftkit.testing.run` takes `git=` (a `FakeGit`, or any object with its
   methods) in place of `publisher=`, since it now covers clones and fast-forwards too.
-
 - A missing setting's message no longer suggests an `owner/name` value for every setting, and
   points to `graftkit config`.
 - `graftkit init` asks for the content repository with the question `graftkit config` derives
@@ -47,17 +50,12 @@ version).
 - `skills promote` and `skills update --pr` check your access to the target repository first: below
   `WRITE` they fail before cloning, branching or editing anything, and say which repository and
   what access is needed.
-- `graftkit doctor` warns when a root's README lacks the `## For agents` section (`Provides`,
-  `Concepts`, `Entry points`) that `org map` shows; a warning never fails `doctor`.
 - git, gh and uv run one way everywhere: the same timeout, and a missing program's message
   says how to install it, in `doctor` and in every command.
 - Settings are read when a command needs them: an invalid setting fails that command once,
   naming the setting, its value and where it is set, instead of a warning on every command and
   then "not set"; `graftkit doctor` checks them. Every TOML file that does not read says so
   the same way, with its path.
-- `org clone` says what it cloned before a failed clone stops it.
-- `FakeGitHub.add_repository` accepts `permission=None`, for a repository whose access GitHub
-  does not report.
 
 ## [0.2.0] - 2026-12-01
 

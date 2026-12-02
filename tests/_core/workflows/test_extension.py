@@ -85,8 +85,10 @@ def test_extension_new_errors(tmp_path: Path, setup: str, package: str, message:
 
 def test_extension_new_validates_answers(tmp_path: Path) -> None:
     project = _project(tmp_path)
-    assert run(project, "extension", "new", "--name", "Bad", "--yes").code != 0
-    assert run(project, "extension", "new", "--package", "1bad", "--yes").code != 0
+    for flag, value in (("--name", "Bad"), ("--package", "1bad")):
+        result = run(project, "extension", "new", flag, value, "--yes")
+        assert result.code == 1
+        assert f"{flag} '{value}'" in result.err
 
 
 def test_extension_check(graftkit_root: Callable[[str], Path], extension_module: str) -> None:

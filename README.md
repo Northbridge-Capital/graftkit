@@ -71,7 +71,7 @@ graftkit init     # writes graftkit.toml and a CI check; asks which harnesses to
 ```toml
 # graftkit.toml
 [cli]
-core = "0.1.0"                       # the graftkit version this repository runs
+core = "0.3.0"                       # the graftkit version this repository runs
 
 [settings]
 content_repository = "acme/agent-skills"   # your organisation's shared skills, if any
@@ -149,8 +149,8 @@ work identity on a machine whose global one is personal.
 
 The map reads each repository's GitHub description and topics, its README's `## For agents`
 section ([three bullets](https://northbridge-capital.github.io/graftkit/extending.html), which
-`graftkit doctor` checks), and the commands of its generated `graftkit` skill. The generated skill points agents
-to `graftkit org map --json` whenever a task reaches beyond the repository.
+`graftkit doctor` checks), and the commands of its generated `graftkit` skill. The generated
+skill points agents to `graftkit org map --json` whenever a task reaches beyond the repository.
 
 ## Your own commands
 

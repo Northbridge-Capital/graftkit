@@ -17,6 +17,7 @@ from cli_interview_kit import CliError
 
 from graftkit._core import github
 from graftkit._core.github import GitHubCLI, json_fields, select_files
+from graftkit._core.identity import user_folder
 
 SHA = "a" * 40
 
@@ -119,10 +120,7 @@ def test_cache_location_and_failures(
     monkeypatch.setenv(github.CACHE_ENV, str(tmp_path / "c"))
     assert github.default_cache_dir() == tmp_path / "c"
     monkeypatch.delenv(github.CACHE_ENV)
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
-    assert github.default_cache_dir() == tmp_path / "graftkit"
-    monkeypatch.delenv("XDG_CACHE_HOME")
-    assert github.default_cache_dir() == Path.home() / ".cache" / "graftkit"
+    assert github.default_cache_dir() == user_folder("cache")
     blocked = tmp_path / "file"
     _ = blocked.write_text("not a folder")
     # A cache that cannot be written only costs a download next time.

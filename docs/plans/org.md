@@ -4,7 +4,8 @@ orphan: true
 
 # Plan: the `org` command group
 
-> **Status: proposal, not built.** For review before any code is written.
+> **Status: built in 0.3.0; kept as the decision record.** [Design](../design.md) and
+> [Requirements](../requirements.md) describe the result.
 
 ## Goal
 
@@ -263,7 +264,7 @@ Each with pinning tests, docs moving with the code, merged when green; release 0
 
 1. **Settings and discovery:** GitHub access moves to `_core/github.py`; `organisation`;
    `Fetcher.organisation_repositories` in `GitHubCLI` and `FakeGitHub`; `org repos`.
-2. **The map:** the `For agents` parser, the generated skill read back into `CommandEntry`,
+2. **The map:** the `For agents` parser, the generated skill read back into `SkillCommand`,
    `org map`, and the line in the generated skill.
 3. **Search:** `org search`.
 4. **The umbrella folder:** `git_name`/`git_email`; `org clone` and `org sync`.
