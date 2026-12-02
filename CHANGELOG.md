@@ -7,6 +7,18 @@ version).
 
 ## [Unreleased]
 
+### Added
+
+- `graftkit org repos`: the repositories of your GitHub organisation that your `gh` login can
+  see, with your access to each (`--json` for agents), and the `organisation` setting.
+- `FakeGitHub.add_repository` and `FakeGitHub.organisation_repositories`, so extensions can test
+  against an organisation in memory.
+
+### Changed
+
+- GitHub access moved from `graftkit._core.skills.fetch` to `graftkit._core.github` (internal).
+- A missing setting's message no longer suggests an `owner/name` value for every setting.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

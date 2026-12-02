@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 import io
+import json
 import shutil
 import subprocess
 import tarfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 from cli_interview_kit import CliError
 
-from graftkit._core.skills import fetch
-from graftkit._core.skills.fetch import GitHubCLI, select_files
+from graftkit._core import github
+from graftkit._core.github import GitHubCLI, select_files
 
 SHA = "a" * 40
 
@@ -71,12 +72,12 @@ def gh(monkeypatch: pytest.MonkeyPatch) -> FakeGh:
 def test_answers_through_gh_api(
     gh: FakeGh, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv(fetch.CACHE_ENV, str(tmp_path))
-    github = GitHubCLI()
-    assert github.latest_release("o/r") == "v2"
-    assert github.resolve("o/r", "v2") == SHA
-    assert github.files("o/r", SHA, ("skills",)) == {"skills/a/SKILL.md": b"a"}
-    assert github.files("o/r", SHA, ("",)) == {"LICENSE": b"l"}
+    monkeypatch.setenv(github.CACHE_ENV, str(tmp_path))
+    cli = GitHubCLI()
+    assert cli.latest_release("o/r") == "v2"
+    assert cli.resolve("o/r", "v2") == SHA
+    assert cli.files("o/r", SHA, ("skills",)) == {"skills/a/SKILL.md": b"a"}
+    assert cli.files("o/r", SHA, ("",)) == {"LICENSE": b"l"}
     assert len(gh.calls) == 3
     assert (tmp_path / "o__r" / f"{SHA}.tar.gz").is_file()
     # A new process reads the archive from the cache, without asking GitHub.
@@ -114,17 +115,17 @@ def test_no_release() -> None:
 def test_cache_location_and_failures(
     gh: FakeGh, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv(fetch.CACHE_ENV, str(tmp_path / "c"))
-    assert fetch.default_cache_dir() == tmp_path / "c"
-    monkeypatch.delenv(fetch.CACHE_ENV)
+    monkeypatch.setenv(github.CACHE_ENV, str(tmp_path / "c"))
+    assert github.default_cache_dir() == tmp_path / "c"
+    monkeypatch.delenv(github.CACHE_ENV)
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
-    assert fetch.default_cache_dir() == tmp_path / "graftkit"
+    assert github.default_cache_dir() == tmp_path / "graftkit"
     monkeypatch.delenv("XDG_CACHE_HOME")
-    assert fetch.default_cache_dir() == Path.home() / ".cache" / "graftkit"
+    assert github.default_cache_dir() == Path.home() / ".cache" / "graftkit"
     blocked = tmp_path / "file"
     _ = blocked.write_text("not a folder")
     # A cache that cannot be written only costs a download next time.
-    monkeypatch.setenv(fetch.CACHE_ENV, str(blocked))
+    monkeypatch.setenv(github.CACHE_ENV, str(blocked))
     assert GitHubCLI().files("o/r", SHA, ("",)) == {"LICENSE": b"l"}
 
 
@@ -159,3 +160,77 @@ def test_select_files() -> None:
         "skills/x/SKILL.md": b"2",
         "LICENSE": b"4",
     }
+
+
+def _node(name: str, *, permission: str | None = "READ", head: str | None = SHA) -> dict[str, Any]:
+    return {
+        "name": name,
+        "description": None if name == "b" else f"About {name}.",
+        "archived": name == "b",
+        "permission": permission,
+        "topics": {"nodes": [{"topic": {"name": "cli"}}]},
+        "head": {"target": {"commit": head}} if head else None,
+    }
+
+
+def _page(nodes: list[dict[str, Any]], cursor: str | None) -> bytes:
+    page = {"more": cursor is not None, "cursor": cursor}
+    repositories = {"page": page, "nodes": nodes}
+    return json.dumps({"data": {"organization": {"repositories": repositories}}}).encode()
+
+
+def _graphql(
+    monkeypatch: pytest.MonkeyPatch, answer: Callable[[list[str]], bytes]
+) -> list[list[str]]:
+    calls: list[list[str]] = []
+
+    def run(command: Sequence[str], **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
+        calls.append(list(command))
+        return subprocess.CompletedProcess(
+            list(command), 0, stdout=answer(list(command)), stderr=b""
+        )
+
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/gh")
+    monkeypatch.setattr(subprocess, "run", run)
+    return calls
+
+
+def test_organisation_repositories_page_through_graphql(monkeypatch: pytest.MonkeyPatch) -> None:
+    def answer(command: list[str]) -> bytes:
+        if "cursor=next" in command:
+            return _page([_node("c", permission=None, head=None)], None)
+        return _page([_node("a", permission="ADMIN"), _node("b")], "next")
+
+    calls = _graphql(monkeypatch, answer)
+    found = GitHubCLI().organisation_repositories("acme")
+    assert [(r.name, r.permission, r.archived, r.commit) for r in found] == [
+        ("a", "ADMIN", False, SHA),
+        ("b", "READ", True, SHA),
+        ("c", None, False, None),
+    ]
+    assert found[0].description == "About a."
+    assert found[1].description == ""
+    assert found[0].topics == ("cli",)
+    assert [call[2] for call in calls] == ["graphql", "graphql"]
+    assert "organisation=acme" in calls[0]
+    assert not any(arg.startswith("cursor=") for arg in calls[0])
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        (
+            b'{"data": {"organization": null}, "errors": [{"type": "NOT_FOUND", '
+            b'"message": "Could not resolve to an Organization."}]}',
+            "Could not resolve",
+        ),
+        (b'{"data": {"organization": null}}', "No organisation `acme` is visible"),
+        (b"<html>not json</html>", "was not understood"),
+    ],
+)
+def test_an_unexpected_organisation_answer_fails_loudly(
+    monkeypatch: pytest.MonkeyPatch, raw: bytes, message: str
+) -> None:
+    _ = _graphql(monkeypatch, lambda command: raw)
+    with pytest.raises(CliError, match=message):
+        _ = GitHubCLI().organisation_repositories("acme")

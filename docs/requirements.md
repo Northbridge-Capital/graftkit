@@ -47,6 +47,12 @@ and the repository's own. People, CI and AI agents use the same commands.
 | F14 | A command is `hand-off` unless it declares `graftkit.agent = "run"`; an unknown `graftkit.*` annotation or value breaks the standard. | `test_policy_defaults_to_hand_off`, `test_conformance_rejects_bad_annotations` |
 | F15 | `skills sync` writes the generated `graftkit` skill from the root's commands, rebuilds it offline when they change, and never mistakes it for, or overwrites, a local skill. | `test_sync_generates_a_skill_of_the_root_commands`, `test_a_local_skill_with_the_generated_name_is_refused`, `test_the_generated_skill_matches_the_snapshot` |
 
+### The organisation
+
+| ID | Requirement | Verified by |
+|---|---|---|
+| F16 | `org repos` lists the organisation's repositories the person's `gh` login can see, with their access, from GitHub's own permissions; graftkit keeps no permission model. An answer GitHub gives that graftkit does not understand fails loudly. | `test_repos_lists_what_the_person_can_see`, `test_organisation_repositories_page_through_graphql`, `test_an_unexpected_organisation_answer_fails_loudly` |
+
 ## Non-functional requirements
 
 | ID | Requirement | Verified by |

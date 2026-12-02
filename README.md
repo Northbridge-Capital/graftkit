@@ -118,6 +118,17 @@ vendors.lock            commit and content hash of every bundled vendor skill
 release; tag it to release. Any repository proposes a skill to it with
 `graftkit skills promote <skill>`, as a pull request.
 
+## Your organisation
+
+With the `organisation` setting (usually in your user config), `graftkit org` works across your
+GitHub organisation, through your own `gh` login: you see exactly the repositories your access
+allows.
+
+```bash
+graftkit org repos          # the repositories you can see, and your access to each
+graftkit org repos --json   # the same, for agents
+```
+
 ## Your own commands
 
 In a Python repository:

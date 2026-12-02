@@ -30,6 +30,7 @@ commands/      declarations and rendering only, one module per command
 workflows/     what the commands do: take values, return reports, never print
 conformance    the command standard, for the core and every extension
 agent          the agent policy annotation
+github         GitHub through gh: releases, archives, an organisation's repositories
 extension      loading extensions from entry points; Extension.from_package
 config, settings, root, identity, patterns, models
                graftkit.toml, the settings layers, the root, the names, the formats
@@ -41,7 +42,7 @@ skills/        the skills engine
   links          one link per skill for each harness that needs it
   spec           the Agent Skills specification
   generate       the generated graftkit skill
-  fetch, publish GitHub through gh: read releases, open pull requests
+  publish        pull requests through git and gh
 testing/       public test helpers and the pytest plugin
 ```
 
@@ -63,6 +64,10 @@ testing/       public test helpers and the pytest plugin
   hash in `vendors.lock`, so a moved tag or a changed skill fails before anything is written.
 - **The lock is JSON**, written by the tool and never edited by hand; tags are labels, the
   commit and the content hashes are the truth.
+- **Role is GitHub access.** The `org` commands work from the person's own `gh` login, so they
+  see only what that login can read, and report the person's access to each repository.
+  Permissions stay where they are managed (for Northbridge, Terraform); graftkit keeps no
+  permission model of its own.
 - **GitHub only through the GitHub CLI.** graftkit never handles a token; authentication is
   whatever `gh auth login` (or `GH_TOKEN` in CI) set up.
 - **Each repository carries its own small CI workflow** (`graftkit init`). All logic lives in

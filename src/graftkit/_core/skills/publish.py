@@ -12,7 +12,7 @@ from typing import Protocol, runtime_checkable
 
 from cli_interview_kit import CliError
 
-from graftkit._core.skills.fetch import GH_INSTALL
+from graftkit._core.github import GH_INSTALL
 
 _TIMEOUT_SECONDS = 600  # a clone or push of a large repository can take minutes
 

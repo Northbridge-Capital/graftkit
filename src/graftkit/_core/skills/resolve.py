@@ -12,12 +12,12 @@ from cli_interview_kit import CliError
 from pydantic import Field
 
 from graftkit._core.config import SHARED, SharedSource, SkillsConfig, VendorSource
+from graftkit._core.github import Fetcher
 from graftkit._core.identity import CLI_NAME
 from graftkit._core.models import FrozenModel
 from graftkit._core.settings import Settings
 from graftkit._core.skills.catalog import SKILLS_DIR, Catalog, Vendor, parse_catalog, vendor_skills
 from graftkit._core.skills.content import content_hash
-from graftkit._core.skills.fetch import Fetcher
 from graftkit._core.skills.generate import GENERATED_SKILL
 from graftkit._core.skills.lock import Lock, LockedSource, fingerprint
 from graftkit._core.skills.spec import SKILL_FILE, is_valid_name

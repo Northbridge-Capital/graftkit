@@ -16,7 +16,7 @@ from pydantic import Field, ValidationError
 from graftkit._core.errors import one_line
 from graftkit._core.identity import CONFIG_FILE, env_var, user_folder
 from graftkit._core.models import FrozenModel
-from graftkit._core.patterns import REPOSITORY
+from graftkit._core.patterns import ORGANISATION, REPOSITORY
 
 CONFIG_ENV = env_var("CONFIG")
 
@@ -29,15 +29,19 @@ class Settings(FrozenModel):
         pattern=REPOSITORY,
         description="The content repository (shared skills, bundles, allow-list), ``owner/name``.",
     )
+    organisation: str | None = Field(
+        default=None,
+        pattern=ORGANISATION,
+        description="The GitHub organisation the ``org`` commands work across.",
+    )
 
     def require(self, name: str) -> str:
         """Return a setting, or fail with how to set it."""
         value: object = getattr(self, name)
         if not isinstance(value, str):
             raise CliError(
-                f'The setting `{name}` is not set. Add `{name} = "owner/name"` under '
-                f"[settings] in {CONFIG_FILE}, or to {user_config_path()}, or set "
-                f"{env_var(name)}."
+                f"The setting `{name}` is not set. Add it under [settings] in {CONFIG_FILE}, "
+                f"or to {user_config_path()}, or set {env_var(name)}."
             )
         return value
 

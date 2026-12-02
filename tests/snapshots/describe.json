@@ -264,6 +264,20 @@
       }
     },
     {
+      "command": "graftkit org repos",
+      "origin": "core",
+      "help": "List the organisation's repositories you can see, and your access.",
+      "agent": "run",
+      "options": [
+        {
+          "flag": "--json",
+          "kind": "switch",
+          "help": "Print the repositories as JSON."
+        }
+      ],
+      "interview": null
+    },
+    {
       "command": "graftkit skills status",
       "origin": "core",
       "help": "Show every skill, where it comes from, and what needs attention.",

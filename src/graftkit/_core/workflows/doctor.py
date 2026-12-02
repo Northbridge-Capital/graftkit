@@ -9,9 +9,9 @@ from pydantic import Field
 
 from graftkit._core.conformance import check_extension
 from graftkit._core.context import Context
+from graftkit._core.github import GH_INSTALL
 from graftkit._core.identity import CONFIG_FILE
 from graftkit._core.models import FrozenModel
-from graftkit._core.skills.fetch import GH_INSTALL
 
 
 class Check(FrozenModel):

@@ -16,13 +16,13 @@ from tomlkit.items import Table as TomlTable
 
 from graftkit import __version__
 from graftkit._core.config import SHARED, SkillsConfig
+from graftkit._core.github import Fetcher
 from graftkit._core.identity import CLI_NAME, CONFIG_FILE, LOCK_FILE
 from graftkit._core.models import FrozenModel
 from graftkit._core.root import Repo
 from graftkit._core.skills.catalog import vendor_skills
 from graftkit._core.skills.content import content_hash, read_folder, write_folder
 from graftkit._core.skills.edit import child_table, edit_sources, names, set_names
-from graftkit._core.skills.fetch import Fetcher
 from graftkit._core.skills.generate import GENERATED_SKILL
 from graftkit._core.skills.harness import CANONICAL_DIR, HarnessName
 from graftkit._core.skills.install import (

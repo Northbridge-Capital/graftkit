@@ -16,6 +16,7 @@ from tomlkit.items import Table
 
 from graftkit import __version__
 from graftkit._core.config import SHARED
+from graftkit._core.github import Fetcher
 from graftkit._core.identity import CLI_NAME
 from graftkit._core.models import FrozenModel
 from graftkit._core.root import Repo
@@ -35,7 +36,6 @@ from graftkit._core.skills.catalog import (
 )
 from graftkit._core.skills.content import content_hash, read_folder, write_folder
 from graftkit._core.skills.edit import child_table, names, set_names
-from graftkit._core.skills.fetch import Fetcher
 from graftkit._core.skills.harness import CANONICAL_DIR
 from graftkit._core.skills.lock import load_lock
 from graftkit._core.skills.publish import Publisher
