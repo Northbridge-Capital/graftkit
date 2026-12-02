@@ -33,6 +33,7 @@ commands, flags and interview questions are declared.
    :nosignatures:
 
    Command
+   Example
    Option
    Interview
    Question

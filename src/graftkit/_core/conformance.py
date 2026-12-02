@@ -10,7 +10,7 @@ from collections.abc import Iterable, Iterator
 
 from cli_interview_kit import CliError, Command
 
-from graftkit._core.agent import annotation_problems
+from graftkit._core.agent import annotation_problems, policy
 from graftkit._core.extension import Extension, command_modules, extension_commands
 from graftkit._core.patterns import NAME
 from graftkit._core.root import Repo
@@ -51,6 +51,9 @@ def _check(command: Command, path: tuple[str, ...]) -> Iterator[str]:
     yield from _help(f"`{where}`", command.help)
     for problem in annotation_problems(command):
         yield f"`{where}`: {problem}"
+    # An agent runs these itself, so each shows it a command line that works.
+    if command.run is not None and policy(command) == "run" and not command.examples:
+        yield f"`{where}`: an agent may run it, so it needs at least one example"
     for option in command.options:
         yield from _help(f"`{where}` option `{option.dest}`", option.help)
     for question in command.interview.questions:

@@ -11,6 +11,9 @@ version).
 
 - Every core command declares examples, shown in `--help` and `--describe`; cli-interview-kit
   checks each one against the command's flags, so they cannot go stale.
+- `Example`, re-exported from cli-interview-kit, for an extension's commands.
+- The command standard (`extension check`, `doctor`, each extension's tests) requires at least
+  one example on every command an agent may run; the `extension new` scaffold ships one.
 
 ### Changed
 
