@@ -16,3 +16,6 @@ TAG = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
 
 REPOSITORY = r"^[\w.-]+/[\w.-]+$"
 """A GitHub repository as ``owner/name``."""
+
+ORGANISATION = r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"
+"""A GitHub organisation's login."""

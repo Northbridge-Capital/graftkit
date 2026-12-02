@@ -8,11 +8,11 @@ from cli_interview_kit import CliError, Command
 from pydantic import ConfigDict, Field
 
 from graftkit._core.extension import Extension, extension_commands, load_extension
+from graftkit._core.github import Fetcher, GitHubCLI
 from graftkit._core.identity import CONFIG_FILE
 from graftkit._core.models import FrozenModel
 from graftkit._core.root import Repo
 from graftkit._core.settings import Settings, load_settings
-from graftkit._core.skills.fetch import Fetcher, GitHubCLI
 from graftkit._core.skills.publish import GhPublisher, Publisher
 
 

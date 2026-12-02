@@ -20,12 +20,18 @@ from pydantic import Field
 from graftkit._core.conformance import check_extension
 from graftkit._core.context import Context
 from graftkit._core.extension import Extension
+from graftkit._core.github import (
+    CACHE_ENV,
+    Fetcher,
+    Permission,
+    RepositorySnapshot,
+    select_files,
+)
 from graftkit._core.identity import CONFIG_FILE, env_var
 from graftkit._core.launcher import DELEGATED_ENV, run_here
 from graftkit._core.models import FrozenModel
 from graftkit._core.root import ROOT_ENV, Repo
 from graftkit._core.settings import CONFIG_ENV, Settings
-from graftkit._core.skills.fetch import CACHE_ENV, Fetcher, select_files
 from graftkit._core.skills.publish import Publisher
 
 if TYPE_CHECKING:
@@ -147,23 +153,30 @@ class FakeGitHub:
         Each published commit's files by path.
     latest
         Each repository's latest release tag.
+    organisations
+        Each organisation's repositories, as ``add_repository`` added them.
 
     Methods
     -------
     publish
         Publish a release, or move a tag.
+    add_repository
+        Add a repository to an organisation.
     latest_release
         Return the last tag published for a repository.
     resolve
         Return the commit a tag points to.
     files
         Return the files under some folders at a commit.
+    organisation_repositories
+        Return an organisation's repositories, by name.
     """
 
     def __init__(self) -> None:
         self.tags: dict[str, dict[str, str]] = {}
         self.commits: dict[str, dict[str, bytes]] = {}
         self.latest: dict[str, str] = {}
+        self.organisations: dict[str, dict[str, RepositorySnapshot]] = {}
 
     def publish(self, repository: str, tag: str, files: Mapping[str, bytes]) -> str:
         """Publish a release (or move a tag) and return its fake commit.
@@ -187,6 +200,42 @@ class FakeGitHub:
         self.commits[commit] = dict(files)
         self.latest[repository] = tag
         return commit
+
+    def add_repository(
+        self,
+        organisation: str,
+        name: str,
+        *,
+        description: str = "",
+        topics: tuple[str, ...] = (),
+        permission: Permission = "READ",
+        archived: bool = False,
+    ) -> None:
+        """Add a repository to an organisation; its head is the commit last published to it.
+
+        Parameters
+        ----------
+        organisation
+            The organisation's login.
+        name
+            The repository's name, without the organisation.
+        description
+            GitHub's description of it. Default: none.
+        topics
+            Its GitHub topics. Default: none.
+        permission
+            The caller's access to it. Default: ``READ``.
+        archived
+            Whether it is archived. Default: no.
+        """
+        self.organisations.setdefault(organisation, {})[name] = RepositorySnapshot(
+            name=name,
+            description=description,
+            topics=topics,
+            permission=permission,
+            archived=archived,
+            commit=None,
+        )
 
     def latest_release(self, repository: str) -> str:
         """Return the last tag published for a repository.
@@ -258,3 +307,33 @@ class FakeGitHub:
             raise CliError(f"`gh api repos/{repository}/tarball/{commit}` failed: HTTP 404.")
 
         return select_files(self.commits[commit], folders)
+
+    def organisation_repositories(self, organisation: str) -> tuple[RepositorySnapshot, ...]:
+        """Return an organisation's repositories, by name, each at the commit last published.
+
+        Parameters
+        ----------
+        organisation
+            The organisation's login.
+
+        Returns
+        -------
+        Its repositories, sorted by name.
+
+        Raises
+        ------
+        CliError
+            If no repository was added to it, as ``gh`` reports an unknown organisation.
+        """
+        if organisation not in self.organisations:
+            raise CliError(f"No organisation `{organisation}` is visible to your `gh` login.")
+        found: list[RepositorySnapshot] = []
+        for name, snapshot in sorted(self.organisations[organisation].items()):
+            repository = f"{organisation}/{name}"
+            head = (
+                self.tags[repository][self.latest[repository]]
+                if repository in self.latest
+                else None
+            )
+            found.append(snapshot.replaced(commit=head))
+        return tuple(found)

@@ -13,11 +13,20 @@ settings, read from these layers, each overriding the one before:
 | Setting | Means | Needed by |
 |---|---|---|
 | `content_repository` | the content repository (shared skills, bundles, allow-list), `owner/name` | `[skills.sources.shared]` |
+| `organisation` | the GitHub organisation, e.g. `my-org` | the `org` commands |
 
 ```toml
 # graftkit.toml
 [settings]
 content_repository = "my-org/agent-skills"
+```
+
+`organisation` usually belongs in the user config, since the `org` commands run outside any
+repository:
+
+```toml
+# ~/.config/graftkit/config.toml
+organisation = "my-org"
 ```
 
 A command that needs a setting nobody gave fails and says how to set it.
