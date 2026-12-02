@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
 ### Added
 
 - Every core command declares examples, shown in `--help` and `--describe`; cli-interview-kit
