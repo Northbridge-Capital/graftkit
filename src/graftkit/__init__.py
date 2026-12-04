@@ -6,11 +6,14 @@
 from importlib.metadata import version as _version
 
 from cli_interview_kit import (
+    App,
+    ChoiceSource,
     CliError,
     Command,
     Consent,
     Console,
     Example,
+    Interaction,
     Interview,
     Invocation,
     Option,
@@ -25,12 +28,15 @@ from graftkit._core.root import Repo
 __version__ = _version("graftkit")
 
 __all__ = [
+    "App",
+    "ChoiceSource",
     "CliError",
     "Command",
     "Consent",
     "Console",
     "Example",
     "Extension",
+    "Interaction",
     "Interview",
     "Invocation",
     "Option",

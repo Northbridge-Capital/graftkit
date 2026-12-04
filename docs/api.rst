@@ -45,6 +45,19 @@ commands, flags and interview questions are declared.
    non_empty
    when
 
+Also re-exported, so an extension never imports cli-interview-kit itself: ``Interaction``
+(who can be asked, passed to ``Consent.ask`` and to a question asked outside a run),
+``ChoiceSource`` (the type of a function in ``Interview.choices``) and ``App`` (a standalone
+program from commands, for a test that parses an extension's command line without running it).
+
+.. autosummary::
+   :toctree: generated/
+   :nosignatures:
+
+   Interaction
+   ChoiceSource
+   App
+
 .. currentmodule:: graftkit.testing
 
 Testing
