@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "graftkit"
-version = "0.4.0"
+version = "0.5.0"
 description = "Root-aware CLI framework and agent-skill distribution: one core, each repository grafts on its own commands and skills, for every coding-agent harness."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -28,7 +28,7 @@ classifiers = [
 ]
 keywords = ["cli", "agent-skills", "ai-agents", "coding-agents", "claude-code", "codex"]
 dependencies = [
-  "cli-interview-kit>=0.4.0,<0.5",
+  "cli-interview-kit>=0.4.1,<0.5",
   "packaging>=23.0",
   "pydantic>=2.7",
   "pyyaml>=6.0",

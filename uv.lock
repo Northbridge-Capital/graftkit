@@ -314,7 +314,7 @@ wheels = [
 
 [[package]]
 name = "cli-interview-kit"
-version = "0.4.0"
+version = "0.4.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "prompt-toolkit" },
@@ -322,9 +322,9 @@ dependencies = [
     { name = "questionary" },
     { name = "rich" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/51/88/d037685a529bc43ab85ed66a87c2d175038739cfb4e7fbc277064320e08e/cli_interview_kit-0.4.0.tar.gz", hash = "sha256:f638312d603936596b77eede24bbefc79e0229594ad8cf1ab03965e3f618a988", size = 92462, upload-time = "2026-12-02T21:02:48.028Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3e/4d/5851b99636d01e66f16368a83d355ca77bca4f3059255a2863dcf42fab6b/cli_interview_kit-0.4.1.tar.gz", hash = "sha256:6e53eefc15c322a9e2557f20be2df6271519a9790322d5e7e9e717bd5b028165", size = 93151, upload-time = "2026-12-04T06:27:53.075Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/00/82/e9c0f12d95bb173e7efae0337961c07ba42aeeb9ecb6ede0a2970c04130a/cli_interview_kit-0.4.0-py3-none-any.whl", hash = "sha256:2bde1f0e83dca94d1dcfb71c398414e9a57d1174f14d3b2ce1552e87695b5a5a", size = 35524, upload-time = "2026-12-02T21:02:46.759Z" },
+    { url = "https://files.pythonhosted.org/packages/45/3e/2d81671c342cf7d86217c4de30f54df40b3c4831cf005ad96d9207863fae/cli_interview_kit-0.4.1-py3-none-any.whl", hash = "sha256:7bba79df01d68f892ab88f38bbc4d3fbd44de79a7044db0e4cbaed85b1f99a0b", size = 35784, upload-time = "2026-12-04T06:27:51.799Z" },
 ]
 
 [[package]]
@@ -509,7 +509,7 @@ wheels = [
 
 [[package]]
 name = "graftkit"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "." }
 dependencies = [
     { name = "cli-interview-kit" },
@@ -542,7 +542,7 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cli-interview-kit", specifier = ">=0.4.0,<0.5" },
+    { name = "cli-interview-kit", specifier = ">=0.4.1,<0.5" },
     { name = "packaging", specifier = ">=23.0" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "pyyaml", specifier = ">=6.0" },
