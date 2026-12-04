@@ -7,6 +7,11 @@ version).
 
 ## [Unreleased]
 
+### Added
+
+- `Interaction`, `ChoiceSource` and `App` are re-exported from `graftkit`, so an extension
+  imports only graftkit and never depends on cli-interview-kit without pinning it.
+
 ### Changed
 
 - **Breaking:** an extension has no name. The entry point in the root's own `pyproject.toml`
