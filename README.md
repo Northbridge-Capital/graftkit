@@ -26,6 +26,10 @@ Copilot, Cursor, opencode, pi, or your own harness).
   the user. `skills sync` writes the commands into a generated `graftkit` skill, one line
   each, so agents know them without being told and read the details only when they need them.
 
+> **Status:** alpha (`0.x`). The public API is listed in the
+> [API reference](https://northbridge-capital.github.io/graftkit/api.html); a breaking change
+> bumps the minor version.
+
 ## Why
 
 AI made building fast; review and consistency are the new bottleneck. When an agent can add a
@@ -45,10 +49,6 @@ like code: reviewed once centrally, then pinned and hash-checked everywhere.
   the content repository, the generated skill, the organisation map.
 - **Entry points:** `src/graftkit/_core/app.py` (every core command), `docs/design.md` (how it
   works), `docs/extending.md` (writing an extension).
-
-> **Status:** alpha (`0.x`). The public API is listed in the
-> [API reference](https://northbridge-capital.github.io/graftkit/api.html); a breaking change
-> bumps the minor version.
 
 ## Install
 
