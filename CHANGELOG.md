@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-04
+
 ### Added
 
 - `CustomKind`, `Validator`, `byte_size`, `parse_kv` and `whole_number` are re-exported from
