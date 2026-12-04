@@ -7,6 +7,11 @@ version).
 
 ## [Unreleased]
 
+### Added
+
+- `CustomKind`, `Validator`, `byte_size`, `parse_kv` and `whole_number` are re-exported from
+  `graftkit`, so an extension with its own question kinds or validators imports only graftkit.
+
 ## [0.5.0] - 2026-12-04
 
 ### Added
