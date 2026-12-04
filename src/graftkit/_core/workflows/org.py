@@ -9,6 +9,7 @@ from pathlib import Path
 from cli_interview_kit import CliError
 from pydantic import Field
 
+from graftkit._core.extension import RESERVED
 from graftkit._core.git import Git
 from graftkit._core.github import CodeMatch, Fetcher, Repository, RepositorySnapshot
 from graftkit._core.identity import CONFIG_FILE
@@ -24,7 +25,10 @@ class RepositoryEntry(FrozenModel):
     repository: Repository = Field(description="What GitHub says about it.")
     for_agents: str | None = Field(description="Its README's For agents section, if any.")
     commands: tuple[SkillCommand, ...] = Field(
-        description="Its graftkit commands, from its generated skill; empty if it is not a root."
+        description=(
+            "Its own graftkit commands, from its generated skill, without the core's, which are "
+            "the same in every root; empty if it is not a root or adds none."
+        )
     )
 
 
@@ -185,5 +189,10 @@ def _entry(snapshot: RepositorySnapshot) -> RepositoryEntry:
     return RepositoryEntry(
         repository=snapshot.repository,
         for_agents=for_agents(snapshot.readme) if snapshot.readme else None,
-        commands=skill_commands(snapshot.skill) if snapshot.skill else (),
+        commands=_own(skill_commands(snapshot.skill)) if snapshot.skill else (),
     )
+
+
+def _own(commands: tuple[SkillCommand, ...]) -> tuple[SkillCommand, ...]:
+    """Return the commands a repository adds, leaving out the core's."""
+    return tuple(c for c in commands if c.command.split()[1] not in RESERVED)

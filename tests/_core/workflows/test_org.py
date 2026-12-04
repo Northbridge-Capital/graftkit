@@ -90,7 +90,9 @@ def _published_root(github: FakeGitHub) -> str:
         asks_questions=False,
         describe={},
     )
-    skill = generated_skill(Description(root=None, extension=None, problems=(), commands=(deploy,)))
+    doctor = deploy.replaced(command="graftkit doctor", origin="core", help="Check.", agent="run")
+    commands = (doctor, deploy)
+    skill = generated_skill(Description(root=None, extension=None, problems=(), commands=commands))
     return github.publish(
         "acme/tools",
         "v1",
@@ -101,7 +103,7 @@ def _published_root(github: FakeGitHub) -> str:
     )
 
 
-def test_map_reads_each_repository_s_readme_and_generated_skill(github: FakeGitHub) -> None:
+def test_map_reads_each_repository_s_readme_and_its_own_commands(github: FakeGitHub) -> None:
     github.add_repository("acme", "site", permission="READ")
     published = _published_root(github)
     result = run(None, "org", "map", "--json", github=github)
@@ -129,7 +131,7 @@ def test_map_for_people(github: FakeGitHub) -> None:
     assert result.code == 0, result.err
     assert "tools  WRITE  Shared tools." in result.out
     assert "- **Provides:** shared tools." in result.out
-    assert "Commands: graftkit deploy" in result.out
+    assert "Commands: graftkit deploy\n" in result.out
     assert "old" not in result.out
 
 
