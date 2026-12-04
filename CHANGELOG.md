@@ -7,6 +7,11 @@ version).
 
 ## [Unreleased]
 
+### Changed
+
+- `org map` lists only the commands a repository adds, not the core's, which are the same in
+  every root.
+
 ## [0.5.1] - 2026-12-04
 
 ### Added

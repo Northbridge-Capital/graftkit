@@ -137,7 +137,7 @@ allows.
 ```bash
 graftkit org repos          # the repositories you can see, and your access to each
 graftkit org repos --json   # the same, for agents
-graftkit org map            # what each repository offers others, and its commands
+graftkit org map            # what each repository offers others, and its own commands
 graftkit org map --json     # the same, for agents
 graftkit org search "def deploy" --repo tools --limit 10   # code you can read, via GitHub's search
 graftkit org clone --into ~/code/my-org   # clone what you can see that is missing
@@ -149,7 +149,7 @@ work identity on a machine whose global one is personal.
 
 The map reads each repository's GitHub description and topics, its README's `## For agents`
 section ([three bullets](https://northbridge-capital.github.io/graftkit/extending.html), which
-`graftkit doctor` checks), and the commands of its generated `graftkit` skill. The generated
+`graftkit doctor` checks), and the commands its generated `graftkit` skill lists beyond the core's. The generated
 skill points agents to `graftkit org map --json` whenever a task reaches beyond the repository.
 
 ## Your own commands
