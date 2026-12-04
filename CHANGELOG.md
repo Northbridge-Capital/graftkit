@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-04
+
 ### Added
 
 - `Interaction`, `ChoiceSource` and `App` are re-exported from `graftkit`, so an extension
@@ -25,6 +27,7 @@ version).
   removes any `[cli] core` pin.
 - A root with neither a core pin nor an extension runs the core commands and says how to add
   one, instead of failing to load.
+- Requires cli-interview-kit 0.4.1, whose models (`Question` included) have `replaced()`.
 - The docs say that a package that is only a CLI may put `commands/` and `workflows/` straight
   in the package; the scaffold's `graftkit/` folder is for library packages.
 

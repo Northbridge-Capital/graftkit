@@ -4,7 +4,7 @@ orphan: true
 
 # Plan: an extension without a name
 
-> **Status: built in this pull request, for 0.5.0.**
+> **Status: built in 0.5.0; kept as the decision record.**
 
 ## Goal
 
