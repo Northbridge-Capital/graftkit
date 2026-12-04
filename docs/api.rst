@@ -49,6 +49,10 @@ Also re-exported, so an extension never imports cli-interview-kit itself: ``Inte
 (who can be asked, passed to ``Consent.ask`` and to a question asked outside a run),
 ``ChoiceSource`` (the type of a function in ``Interview.choices``) and ``App`` (a standalone
 program from commands, for a test that parses an extension's command line without running it).
+For questions with their own value shapes: ``CustomKind`` (a question kind with its own flag
+form and prompt), ``Validator`` (the type of a question's validation function), the ready-made
+validators ``byte_size`` and ``whole_number``, and ``parse_kv`` (repeated ``KEY=VALUE`` values
+into a dict).
 
 .. autosummary::
    :toctree: generated/
@@ -57,6 +61,11 @@ program from commands, for a test that parses an extension's command line withou
    Interaction
    ChoiceSource
    App
+   CustomKind
+   Validator
+   byte_size
+   parse_kv
+   whole_number
 
 .. currentmodule:: graftkit.testing
 
