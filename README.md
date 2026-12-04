@@ -71,7 +71,7 @@ graftkit init     # writes graftkit.toml and a CI check; asks which harnesses to
 ```toml
 # graftkit.toml
 [cli]
-core = "0.5.0"                       # the graftkit version this repository runs
+core = "0.5.1"                       # the graftkit version this repository runs
 
 [settings]
 content_repository = "acme/agent-skills"   # your organisation's shared skills, if any
