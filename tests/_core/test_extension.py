@@ -19,7 +19,7 @@ from builders import CORE
 
 
 def _broken(make: Callable[[], tuple[Command, ...]]) -> Extension:
-    return Extension(name="broken", commands=lambda repo: make())
+    return Extension(commands=lambda repo: make())
 
 
 def _package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, modules: dict[str, str]) -> str:
@@ -61,7 +61,7 @@ HELLO = """
 def test_a_broken_extension_is_reported_and_the_core_still_runs(
     make: Callable[[], tuple[Command, ...]], problem: str, graftkit_root: Callable[[str], Path]
 ) -> None:
-    root = graftkit_root('[cli]\nextension = "broken"\n')
+    root = graftkit_root(CORE)
     extension = _broken(make)
     assert any(problem in message for message in check_extension(extension, Repo.load(root)))
     result = run(root, "doctor", extension=extension)
@@ -81,7 +81,7 @@ def test_from_package_collects_one_command_per_module(
             "_helpers": "VALUE = 1\n",
         },
     )
-    extension = Extension.from_package("acme", package)
+    extension = Extension.from_package(package)
     root = graftkit_root(CORE)
     names = [command.name for command in extension.commands(Repo.load(root))]
     assert names == ["other", "say-hello"]
@@ -99,14 +99,12 @@ def test_from_package_errors(
     package = _package(tmp_path, monkeypatch, {"empty": "X = 1\n"})
     repo = Repo.load(graftkit_root(CORE))
     with pytest.raises(CliError, match="defines no `command"):
-        _ = Extension.from_package("acme", package).commands(repo)
-    assert (
-        "defines no `command" in check_extension(Extension.from_package("acme", package), repo)[0]
-    )
+        _ = Extension.from_package(package).commands(repo)
+    assert "defines no `command" in check_extension(Extension.from_package(package), repo)[0]
     with pytest.raises(CliError, match="Cannot import `"):
-        _ = Extension.from_package("acme", "missing_package.commands").commands(repo)
-    empty = Extension(name="acme", commands=lambda repo: ())
-    assert check_extension(empty, repo) == ["extension `acme` has no commands"]
+        _ = Extension.from_package("missing_package.commands").commands(repo)
+    empty = Extension(commands=lambda repo: ())
+    assert check_extension(empty, repo) == ["the extension has no commands"]
     with pytest.raises(AssertionError, match="has no commands"):
         assert_conformant(empty, repo.root)
 
@@ -117,10 +115,20 @@ def test_a_command_module_must_build_a_command(
     package = _package(tmp_path, monkeypatch, {"odd": "def command(repo):\n    return 42\n"})
     repo = Repo.load(graftkit_root(CORE))
     with pytest.raises(CliError, match=r"`.*\.odd\.command` returned int, not a Command"):
-        _ = Extension.from_package("acme", package).commands(repo)
+        _ = Extension.from_package(package).commands(repo)
 
 
 def test_the_extension_guide_lists_every_reserved_name() -> None:
     guide = (Path(__file__).parents[2] / "docs" / "extending.md").read_text(encoding="utf-8")
     line = guide.split("Top-level names avoid the core's:", 1)[1].split("\n- ", 1)[0]
     assert set(re.findall(r"`([a-z-]+)`", line)) == RESERVED
+
+
+def test_a_package_without_a_graftkit_folder_is_an_extension(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, graftkit_root: Callable[[str], Path]
+) -> None:
+    # The scaffold's `<package>/graftkit/` folder is a convention; any commands package works.
+    package = _package(tmp_path, monkeypatch, {"say_hello": HELLO.format(name="say-hello")})
+    assert "graftkit" not in package
+    extension = Extension.from_package(package)
+    assert check_extension(extension, Repo.load(graftkit_root(CORE))) == []

@@ -44,7 +44,7 @@ def test_extension_new_scaffolds_a_working_conformant_extension(
     assert "tool" not in pyproject
     config = (project / "graftkit.toml").read_text()
     assert "# mine" in config
-    assert tomllib.loads(config)["cli"] == {"extension": "acme-tools"}
+    assert "cli" not in tomllib.loads(config)
 
     # The generated tests pass, run by pytest with this package's plugin.
     env = {**os.environ, "PYTHONPATH": str(project / "src")}
@@ -77,7 +77,7 @@ def test_extension_new_errors(tmp_path: Path, setup: str, package: str, message:
     if setup == "no-pyproject":
         (project / "pyproject.toml").unlink()
     root: Path | None = None if setup == "no-root" else project
-    args = ["extension", "new", "--name", "acme", "--package", package, "--yes"]
+    args = ["extension", "new", "--package", package, "--yes"]
     result: Result = run(root, *args)
     assert result.code == 1
     assert message in result.err
@@ -85,20 +85,22 @@ def test_extension_new_errors(tmp_path: Path, setup: str, package: str, message:
 
 def test_extension_new_validates_answers(tmp_path: Path) -> None:
     project = _project(tmp_path)
-    for flag, value in (("--name", "Bad"), ("--package", "1bad")):
-        result = run(project, "extension", "new", flag, value, "--yes")
-        assert result.code == 1
-        assert f"{flag} '{value}'" in result.err
+    result = run(project, "extension", "new", "--package", "1bad", "--yes")
+    assert result.code == 1
+    assert "--package '1bad'" in result.err
 
 
-def test_extension_check(graftkit_root: Callable[[str], Path], extension_module: str) -> None:
-    del extension_module
-    assert run(graftkit_root('[cli]\nextension = "fake"\n'), "extension", "check").code == 0
+def test_extension_check(
+    graftkit_root: Callable[[str], Path], extension_root: Callable[..., Path]
+) -> None:
+    checked = run(extension_root(), "extension", "check")
+    assert checked.code == 0
+    assert "Extension `acme` follows the standard" in checked.out + checked.err
     result = run(graftkit_root(CORE), "extension", "check")
     assert result.code == 1
-    assert "names no [cli] extension" in result.err
-    bad = Extension(name="fake", commands=lambda repo: (Command(name="x", help="no", run=print),))
-    result = run(graftkit_root('[cli]\nextension = "fake"\n'), "extension", "check", extension=bad)
+    assert "declares none in [project.entry-points" in result.err
+    bad = Extension(commands=lambda repo: (Command(name="x", help="no", run=print),))
+    result = run(extension_root(), "extension", "check", extension=bad)
     assert result.code == 1
     assert "2 conformance problem(s)" in result.err
 
@@ -106,10 +108,10 @@ def test_extension_check(graftkit_root: Callable[[str], Path], extension_module:
 def test_extension_new_checks_pyproject_before_writing(tmp_path: Path) -> None:
     project = _project(tmp_path)
     _ = (project / "pyproject.toml").write_text("[tool.other]\nx = 1\n")
-    result = run(project, "extension", "new", "--name", "acme", "--package", "acme_tools", "--yes")
+    result = run(project, "extension", "new", "--package", "acme_tools", "--yes")
     assert result.code == 1
-    assert "no [project] table" in result.err
+    assert "no [project] name" in result.err
     assert not (project / "src" / "acme_tools" / "graftkit").exists()
     _ = (project / "pyproject.toml").write_text("[broken\n")
-    result = run(project, "extension", "new", "--name", "acme", "--package", "acme_tools", "--yes")
+    result = run(project, "extension", "new", "--package", "acme_tools", "--yes")
     assert "not valid TOML" in result.err

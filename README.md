@@ -157,7 +157,7 @@ skill points agents to `graftkit org map --json` whenever a task reaches beyond 
 In a Python repository:
 
 ```bash
-graftkit extension new     # scaffolds commands/, workflows/ and tests, registers the entry point
+graftkit extension new     # scaffolds commands/, workflows/ and tests, declares the entry point
 uv sync
 graftkit hello             # the example command, run inside the repository's environment
 ```

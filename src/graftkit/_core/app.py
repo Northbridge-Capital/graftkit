@@ -22,7 +22,7 @@ def build_app(context: Context) -> App:
         org.command(context),
         skills.command(context, lambda: tuple(catalog)),
     )
-    origin = context.extension.name if context.extension else "core"
+    origin = context.extension_name if context.extension else "core"
     catalog.extend(("core", command) for command in core)
     catalog.extend((origin, command) for command in context.commands)
     where = f" in {context.root}" if context.root else ""

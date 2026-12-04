@@ -7,6 +7,30 @@ version).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** an extension has no name. The entry point in the root's own `pyproject.toml`
+  (`[project.entry-points."graftkit.extensions"]`) is what makes a root an extension root, and
+  graftkit shows the project's name. graftkit loads exactly the object that entry point names,
+  never another extension installed in the same environment.
+- **Breaking:** `Extension.from_package(package)` and `Extension(commands=...)` take no name.
+- **Breaking:** `graftkit.toml` refuses `[cli] extension`, saying what replaces it. `[cli] core`
+  stays the pin of a root without an extension and is refused next to one.
+- `extension new` asks only for the package, names the entry point after the project, and
+  removes any `[cli] core` pin.
+- A root with neither a core pin nor an extension runs the core commands and says how to add
+  one, instead of failing to load.
+- The docs say that a package that is only a CLI may put `commands/` and `workflows/` straight
+  in the package; the scaffold's `graftkit/` folder is for library packages.
+
+### Migration for an extension repository
+
+1. Delete `[cli] extension = "..."` from `graftkit.toml` (an empty `[cli]` table may go too).
+2. Change `Extension.from_package("name", f"{__name__}.commands")` to
+   `Extension.from_package(f"{__name__}.commands")`.
+3. In tests, drop the `[cli] extension` line from the roots they build.
+4. Move the `graftkit` dependency to `~=0.5.0` and run `uv lock`.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added

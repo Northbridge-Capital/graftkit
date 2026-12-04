@@ -6,8 +6,6 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-import pytest
-
 from graftkit.testing import run
 
 from builders import command_extension, skills_root
@@ -26,16 +24,15 @@ def test_describe_reports_each_policy(graftkit_root: Callable[[str], Path]) -> N
     assert hand_off == {"graftkit deploy", "graftkit skills update", "graftkit skills promote"}
 
 
-@pytest.mark.usefixtures("extension_module")
 def test_describe_json_lists_core_and_extension_commands(
-    graftkit_root: Callable[[str], Path],
+    extension_root: Callable[..., Path],
 ) -> None:
-    root = graftkit_root('[cli]\nextension = "fake"\n')
+    root = extension_root()
     result = run(root, "describe", "--json")
     assert result.code == 0
     document = json.loads(result.out)
     assert document["root"] == str(root.resolve())
-    assert document["extension"] == "fake"
+    assert document["extension"] == "acme"
     by_command = {entry["command"]: entry for entry in document["commands"]}
     commands = list(by_command)
     assert commands[:5] == [
@@ -49,7 +46,7 @@ def test_describe_json_lists_core_and_extension_commands(
     assert {"graftkit skills sync", "graftkit skills new"} <= set(commands)
     assert by_command["graftkit describe"]["origin"] == "core"
     hello = by_command["graftkit hello"]
-    assert hello["origin"] == "fake"
+    assert hello["origin"] == "acme"
     assert hello["asks_questions"] is True
     assert hello["describe"]["command"] == "graftkit hello --yes"
     assert hello["describe"]["questions"][0]["key"] == "name"

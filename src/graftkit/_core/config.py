@@ -1,6 +1,6 @@
 """The ``graftkit.toml`` file at a repository root.
 
-``[cli]`` says how the root gets its core and its own commands; ``[skills]`` which harnesses
+``[cli]`` pins the core of a root without an extension; ``[skills]`` which harnesses
 the root's agent skills serve and which sources they come from.
 """
 
@@ -31,29 +31,29 @@ SHARED = "shared"
 
 
 class CliConfig(FrozenModel):
-    """The ``[cli]`` table: how the root gets its core and its own commands."""
+    """The ``[cli]`` table: the core version a root without an extension runs."""
 
-    extension: str | None = Field(
-        default=None,
-        pattern=NAME,
-        description=(
-            "The name of the repository's extension: an entry point in the "
-            "``graftkit.extensions`` group of the repository's own package, loaded inside "
-            "its environment. The core version then comes from the repository's ``uv.lock``."
-        ),
-    )
     core: str | None = Field(
         default=None,
         pattern=VERSION,
-        description="The exact core version on PyPI (``0.1.0``), for a root without an extension.",
+        description=(
+            "The exact core version on PyPI (``0.1.0``), for a root without an extension. An "
+            "extension root's core is its own ``graftkit`` dependency, locked in ``uv.lock``."
+        ),
     )
 
-    @model_validator(mode="after")
-    def _one_of(self) -> CliConfig:
-        """Require exactly one of ``extension`` and ``core``."""
-        if (self.extension is None) == (self.core is None):
-            raise ValueError("set exactly one of `extension` and `core`")
-        return self
+    # Its own message, so a repository moving to 0.5.0 learns the migration from the error.
+    @model_validator(mode="before")
+    @classmethod
+    def _no_extension_key(cls, data: object) -> object:
+        """Refuse the removed ``extension`` key, saying what replaces it."""
+        if isinstance(data, dict) and "extension" in data:
+            raise ValueError(
+                "`extension` is gone: the root's pyproject.toml entry point in "
+                f'[project.entry-points."{identity.CLI_NAME}.extensions"] declares the '
+                "extension; remove the key"
+            )
+        return data
 
 
 class SharedSource(FrozenModel):
@@ -170,7 +170,9 @@ class SkillsConfig(FrozenModel):
 class Config(FrozenModel):
     """The whole ``graftkit.toml``."""
 
-    cli: CliConfig = Field(description="How the root gets its core and its own commands.")
+    cli: CliConfig = Field(
+        default_factory=CliConfig, description="The core version a root without an extension runs."
+    )
     skills: SkillsConfig | None = Field(
         default=None, description="The root's agent skills; None when it manages none."
     )

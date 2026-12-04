@@ -101,9 +101,9 @@ def test_core_root_pinned_to_this_version_runs_here(
 
 @pytest.mark.usefixtures("tools")
 def test_extension_root_delegates_to_its_environment(
-    graftkit_root: Callable[[str], Path], monkeypatch: pytest.MonkeyPatch, extension_module: str
+    extension_root: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    root = graftkit_root('[cli]\nextension = "fake"\n')
+    root = extension_root()
     monkeypatch.chdir(root)
     runner = Recorder()
     _ = main(["--root", str(root), "hello"], runner)
@@ -121,12 +121,11 @@ def test_extension_root_delegates_to_its_environment(
 
 
 def test_extension_root_inside_its_environment_runs_the_extension(
-    graftkit_root: Callable[[str], Path],
+    extension_root: Callable[..., Path],
     monkeypatch: pytest.MonkeyPatch,
-    extension_module: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    root = graftkit_root('[cli]\nextension = "fake"\n')
+    root = extension_root()
     monkeypatch.setattr(sys, "prefix", str(root / ".venv"))
     runner = Recorder()
     assert main([f"--root={root}", "hello", "--yes"], runner) == 0
@@ -160,7 +159,7 @@ def test_invalid_config_runs_here_with_a_warning(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.chdir(graftkit_root("[cli]\n"))
+    monkeypatch.chdir(graftkit_root('[cli]\ncore = "latest"\n'))
     runner = Recorder()
     assert main(["describe"], runner) == 0
     assert runner.calls == []
@@ -186,16 +185,40 @@ def test_run_delegated_interrupted(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_custom_project_environment_counts_as_inside(
-    graftkit_root: Callable[[str], Path],
+    extension_root: Callable[..., Path],
     monkeypatch: pytest.MonkeyPatch,
-    extension_module: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    del extension_module
-    root = graftkit_root('[cli]\nextension = "fake"\n')
+    root = extension_root()
     monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", "build/env")
     monkeypatch.setattr(sys, "prefix", str(root / "build" / "env"))
     runner = Recorder()
     assert main([f"--root={root}", "hello", "--yes"], runner) == 0
     assert runner.calls == []
     assert "hello world" in capsys.readouterr().out
+
+
+def test_a_root_that_declares_an_extension_and_pins_a_core_runs_here_with_a_warning(
+    extension_root: Callable[..., Path],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = extension_root()
+    _ = (root / "graftkit.toml").write_text('[cli]\ncore = "9.9.9"\n', encoding="utf-8")
+    monkeypatch.chdir(root)
+    runner = Recorder()
+    assert main(["describe"], runner) == 0
+    assert runner.calls == []
+    assert "remove [cli] core" in capsys.readouterr().err
+
+
+def test_a_root_without_a_pin_or_an_extension_runs_here_and_says_so(
+    graftkit_root: Callable[[str], Path],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(graftkit_root(""))
+    runner = Recorder()
+    assert main(["describe"], runner) == 0
+    assert runner.calls == []
+    assert "pins no core" in capsys.readouterr().err

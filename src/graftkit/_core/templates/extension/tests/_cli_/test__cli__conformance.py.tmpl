@@ -6,8 +6,6 @@ from pathlib import Path
 from graftkit.testing import assert_conformant
 from $package.$cli import EXTENSION
 
-CONFIG = '[cli]\nextension = "$name"\n'
-
 
 def test_extension_follows_the_command_standard(graftkit_root: Callable[[str], Path]) -> None:
-    assert_conformant(EXTENSION, graftkit_root(CONFIG))
+    assert_conformant(EXTENSION, graftkit_root(""))

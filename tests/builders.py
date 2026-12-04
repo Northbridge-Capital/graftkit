@@ -45,7 +45,7 @@ def skills_root(*harnesses: str) -> str:
 
 
 def command_extension(*names: str, annotations: dict[str, str] | None = None) -> Extension:
-    """Return an extension named ``acme`` with one no-op command per name."""
+    """Return an extension with one no-op command per name."""
 
     def commands(repo: Repo) -> tuple[Command, ...]:
         return tuple(
@@ -58,7 +58,7 @@ def command_extension(*names: str, annotations: dict[str, str] | None = None) ->
             for name in names
         )
 
-    return Extension(name="acme", commands=commands)
+    return Extension(commands=commands)
 
 
 def skill_md(name: str, body: str = "Body.") -> bytes:

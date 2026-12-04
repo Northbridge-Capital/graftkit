@@ -37,17 +37,25 @@ def test_doctor_passes_in_a_core_root(graftkit_root: Callable[[str], Path]) -> N
     assert f"none (core {__version__})" in result.out
 
 
-@pytest.mark.usefixtures("tools", "extension_module")
-def test_doctor_reports_the_extension(graftkit_root: Callable[[str], Path]) -> None:
-    root = graftkit_root('[cli]\nextension = "fake"\n')
-    result = run(root, "doctor")
+@pytest.mark.usefixtures("tools")
+def test_doctor_reports_the_extension(extension_root: Callable[..., Path]) -> None:
+    result = run(extension_root(), "doctor")
     assert result.code == 0
-    assert "fake" in result.out
+    assert "acme, 2 command(s)" in result.out
+
+
+@pytest.mark.usefixtures("tools")
+def test_doctor_fails_on_an_extension_that_does_not_load(
+    extension_root: Callable[..., Path],
+) -> None:
+    result = run(extension_root("no_such_module_anywhere:X"), "doctor")
+    assert result.code == 1
+    assert "doctor found problems: extension" in result.err
 
 
 @pytest.mark.parametrize(
     ("content", "failed"),
-    [("[cli]\n", "graftkit.toml"), ('[cli]\nextension = "not-installed"\n', "extension")],
+    [('[cli]\ncore = "latest"\n', "graftkit.toml"), ("", "extension")],
 )
 @pytest.mark.usefixtures("tools")
 def test_doctor_fails_on_a_broken_root(

@@ -9,20 +9,26 @@ the same way.
 In a repository with a `graftkit.toml` and a Python project (`pyproject.toml`):
 
 ```bash
-graftkit extension new        # asks for the name and package; --yes takes the defaults
+graftkit extension new        # asks for the package; --yes takes the default
 uv sync
 graftkit hello --name Ada     # the example command
 uv run pytest tests/graftkit  # its test and the conformance test
 ```
 
-`extension new` creates the layout below, registers the entry point, adds `graftkit~=<running version>` as a
-dev dependency, and sets `[cli] extension` in `graftkit.toml`.
+`extension new` creates the layout below, declares the extension as an entry point in
+`pyproject.toml`, adds `graftkit~=<running version>` as a dev dependency, and removes any
+`[cli] core` pin from `graftkit.toml`: an extension's core is its own `graftkit` dependency.
+
+The extension has no name to choose. The entry point in the root's own `pyproject.toml` is what
+makes the root an extension root, and graftkit shows the project's name (`[project].name`) in
+`doctor`, `describe` and errors. graftkit loads exactly the object that entry point names, never
+another extension installed in the same environment, so a repository has one extension.
 
 ## Layout
 
 ```
 src/<package>/graftkit/
-  __init__.py            EXTENSION = Extension.from_package("<name>", f"{__name__}.commands")
+  __init__.py            EXTENSION = Extension.from_package(f"{__name__}.commands")
   commands/
     hello.py             def command(repo: Repo) -> Command      one command per module
     _shared.py           helpers: modules starting with _ are not commands
@@ -36,8 +42,13 @@ tests/graftkit/
 ```toml
 # pyproject.toml
 [project.entry-points."graftkit.extensions"]
-acme-tools = "acme_tools.graftkit:EXTENSION"   # <name> = "<package>.graftkit:EXTENSION"
+acme-tools = "acme_tools.graftkit:EXTENSION"   # the key is the project's name; graftkit does not read it
 ```
+
+The `graftkit/` folder keeps a library package's domain code apart from its CLI. A package that
+is only a CLI can put `commands/` and `workflows/` straight in the package instead:
+`Extension.from_package` needs only the dotted name of the commands package, and the entry point
+names wherever `EXTENSION` lives.
 
 - **Commands declare; workflows do.** A command module holds the `Command` declaration: help,
   examples, options, interview questions, consents. It hands the answers to a workflow function. Workflows

@@ -11,13 +11,8 @@ from graftkit._core.agent import RUN
 from graftkit._core.conformance import check_extension
 from graftkit._core.context import Context
 from graftkit._core.identity import CLI_NAME, CONFIG_FILE
-from graftkit._core.workflows.extension import (
-    NAME,
-    PACKAGE,
-    default_name,
-    default_package,
-    scaffold,
-)
+from graftkit._core.project import ENTRY_POINT_GROUP, PROJECT_FILE
+from graftkit._core.workflows.extension import PACKAGE, default_package, scaffold
 
 
 def command(context: Context) -> Command:
@@ -32,21 +27,12 @@ def command(context: Context) -> Command:
                 help="Scaffold an extension with one example command and its tests.",
                 examples=(
                     Example(
-                        argv=("--yes", "--name", "billing-tools", "--package", "billing_tools"),
-                        says="Scaffold the extension billing-tools in the package billing_tools.",
+                        argv=("--yes", "--package", "billing_tools"),
+                        says="Scaffold the extension in the package billing_tools.",
                     ),
                 ),
                 interview=Interview(
                     questions=(
-                        Question(
-                            key="name",
-                            section="extension",
-                            kind="text",
-                            prompt="Extension name",
-                            help="Lowercase words joined by hyphens, usually the repository's.",
-                            default=default_name(context.root),
-                            validator=_valid_name,
-                        ),
                         Question(
                             key="package",
                             section="extension",
@@ -71,14 +57,6 @@ def command(context: Context) -> Command:
     )
 
 
-def _valid_name(value: str) -> str:
-    """Validate an extension name."""
-    name = value.strip()
-    if not NAME.fullmatch(name):
-        raise ValueError("Use lowercase words joined by single hyphens.")
-    return name
-
-
 def _valid_package(value: str) -> str:
     """Validate a dotted package name."""
     package = value.strip()
@@ -91,12 +69,12 @@ def _new(context: Context, invocation: Invocation) -> None:
     """Scaffold an extension in the current root."""
     if context.root is None:
         raise CliError(f"Run this inside a repository with a {CONFIG_FILE}.")
-    written = scaffold(context.root, invocation.answers["name"], invocation.answers["package"])
+    written = scaffold(context.root, invocation.answers["package"])
     console = invocation.console
     for path in written:
         console.info(f"created {path}")
     console.info(
-        f"registered the entry point in pyproject.toml and set [cli] extension in {CONFIG_FILE}"
+        f"declared the extension in {PROJECT_FILE} and removed any core pin from {CONFIG_FILE}"
     )
     console.success(
         f"Next: `uv sync`, then `{CLI_NAME} hello` and `uv run pytest tests/{CLI_NAME}`."
@@ -106,11 +84,13 @@ def _new(context: Context, invocation: Invocation) -> None:
 def _check(context: Context, invocation: Invocation) -> None:
     """Check the root's extension against the command standard."""
     if context.repo is None or context.extension is None:
-        detail = " ".join(context.problems) or "this root names no [cli] extension."
+        detail = " ".join(context.problems) or (
+            f'{PROJECT_FILE} declares none in [project.entry-points."{ENTRY_POINT_GROUP}"].'
+        )
         raise CliError(f"No extension to check: {detail}")
     problems = check_extension(context.extension, context.repo)
     for problem in problems:
         invocation.console.error(problem)
     if problems:
         raise CliError(f"{len(problems)} conformance problem(s).")
-    invocation.console.success(f"Extension `{context.extension.name}` follows the standard.")
+    invocation.console.success(f"Extension `{context.extension_name}` follows the standard.")

@@ -1,5 +1,5 @@
-"""The $name extension of the `$cli` CLI: one command per `commands` module."""
+"""This repository's `$cli` extension: one command per `commands` module."""
 
 from graftkit import Extension
 
-EXTENSION = Extension.from_package("$name", f"{__name__}.commands")
+EXTENSION = Extension.from_package(f"{__name__}.commands")
