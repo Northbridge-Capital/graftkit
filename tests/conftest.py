@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import itertools
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 
 from graftkit._core import context
-from graftkit._core.extension import ENTRY_POINT_GROUP
+from graftkit._core.project import ENTRY_POINT_GROUP
 
 from builders import CONTENT_REPOSITORY, GIT_IDENTITY, OfflineFetcher, OfflineGit
 
@@ -51,11 +51,9 @@ def commands(repo):
     )
 
 
-EXTENSION = Extension(name="fake", commands=commands)
-WRONG_NAME = Extension(name="other", commands=commands)
+EXTENSION = Extension(commands=commands)
 NOT_AN_EXTENSION = 42
 CLASHING = Extension(
-    name="clashing",
     commands=lambda repo: (Command(name="doctor", help="Mine.", run=lambda invocation: None),),
 )
 """
@@ -83,21 +81,24 @@ def extension_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterato
     folder.mkdir(exist_ok=True)
     _ = (folder / f"{name}.py").write_text(EXTENSION_SOURCE, encoding="utf-8")
     monkeypatch.syspath_prepend(str(folder))
-    # A real installed distribution, so discovery runs through importlib.metadata unpatched.
-    dist_info = folder / f"{name}-1.0.dist-info"
-    dist_info.mkdir()
-    _ = (dist_info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\n")
-    points = {
-        "fake": "EXTENSION",
-        "clashing": "CLASHING",
-        "not-an-extension": "NOT_AN_EXTENSION",
-        "wrong-name": "WRONG_NAME",
-        "missing": "NO_SUCH_ATTRIBUTE",
-    }
-    lines = [f"{point} = {name}:{attribute}" for point, attribute in points.items()]
-    lines.append("broken = no_such_module_anywhere:X")
-    _ = (dist_info / "entry_points.txt").write_text(
-        f"[{ENTRY_POINT_GROUP}]\n" + "\n".join(lines) + "\n"
-    )
     yield name
     _ = sys.modules.pop(name, None)
+
+
+@pytest.fixture
+def extension_root(
+    graftkit_root: Callable[[str], Path], extension_module: str
+) -> Callable[[str], Path]:
+    """Return a factory of roots whose project ``acme`` declares a fake extension by target."""
+
+    def make(target: str = "EXTENSION") -> Path:
+        root = graftkit_root("")
+        reference = target if ":" in target else f"{extension_module}:{target}"
+        _ = (root / "pyproject.toml").write_text(
+            f'[project]\nname = "acme"\n\n[project.entry-points."{ENTRY_POINT_GROUP}"]\n'
+            f'acme = "{reference}"\n',
+            encoding="utf-8",
+        )
+        return root
+
+    return make

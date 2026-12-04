@@ -38,7 +38,9 @@ class Description(FrozenModel):
         default=DESCRIBE_FORMAT_VERSION, description="Raised when a field changes meaning."
     )
     root: str | None = Field(description="The root's path, or None outside any repository.")
-    extension: str | None = Field(description="The root's extension, if it has one.")
+    extension: str | None = Field(
+        description="The name of the project whose extension the root runs, if it has one."
+    )
     problems: tuple[str, ...] = Field(description="Why the config or extension did not load.")
     commands: tuple[CommandEntry, ...] = Field(description="Every runnable command, in order.")
 
@@ -47,7 +49,7 @@ def describe(context: Context, catalog: Iterable[tuple[str, Command]]) -> Descri
     """Return the describe document for a context and its commands."""
     return Description(
         root=str(context.root) if context.root else None,
-        extension=context.extension.name if context.extension else None,
+        extension=context.extension_name if context.extension else None,
         problems=context.problems,
         commands=tuple(
             entry for origin, top in catalog for entry in _entries(top, (CLI_NAME,), origin)

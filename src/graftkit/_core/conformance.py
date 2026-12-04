@@ -32,7 +32,7 @@ def check_extension(extension: Extension, repo: Repo) -> list[str]:
         return [str(error)]
     problems = check_commands(commands)
     if not commands:
-        problems.append(f"extension `{extension.name}` has no commands")
+        problems.append("the extension has no commands")
     if extension.package is not None:
         for (module, _), command in zip(command_modules(extension.package), commands, strict=True):
             expected = module.replace("_", "-")

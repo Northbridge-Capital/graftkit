@@ -12,6 +12,7 @@ from pydantic import Field
 from graftkit._core.config import Config, load_config
 from graftkit._core.identity import CONFIG_FILE, env_var
 from graftkit._core.models import FrozenModel
+from graftkit._core.project import PROJECT_FILE, ExtensionEntry, declared_extension
 from graftkit._core.settings import Settings, load_settings
 
 ROOT_ENV = env_var("ROOT")
@@ -34,6 +35,10 @@ class Repo(FrozenModel):
 
     root: Path = Field(description="The absolute path of the folder holding ``graftkit.toml``.")
     config: Config = Field(description="The root's validated ``graftkit.toml``.")
+    extension: ExtensionEntry | None = Field(
+        default=None,
+        description="The extension the root's ``pyproject.toml`` declares, if it declares one.",
+    )
 
     # Read on first use, so an invalid setting fails only the commands that need settings.
     @cached_property
@@ -53,9 +58,22 @@ class Repo(FrozenModel):
         Returns
         -------
         The repository.
+
+        Raises
+        ------
+        CliError
+            If ``graftkit.toml`` or the extension's declaration is invalid, or the root both
+            declares an extension and pins a core.
         """
         root = root.resolve()
-        return cls(root=root, config=load_config(root))
+        config = load_config(root)
+        extension = declared_extension(root)
+        if extension is not None and config.cli.core is not None:
+            raise CliError(
+                f"{root / CONFIG_FILE} pins core {config.cli.core}, but {PROJECT_FILE} declares an "
+                "extension, whose core is its own graftkit dependency; remove [cli] core."
+            )
+        return cls(root=root, config=config, extension=extension)
 
 
 def find_root(start: Path) -> Path | None:

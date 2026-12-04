@@ -33,7 +33,14 @@ def commands(repo):
     return (Command(name="hello", help="Say hello.", run=hello),)
 
 
-EXTENSION = Extension(name="acme", commands=commands)
+EXTENSION = Extension(commands=commands)
+"""
+
+ACME_PROJECT = """[project]
+name = "acme"
+
+[project.entry-points."graftkit.extensions"]
+acme = "acme_ext:EXTENSION"
 """
 
 
@@ -91,12 +98,14 @@ class World:
             "outside": _folder(folder / "outside"),
             "root": _repository(folder / "repo", f'[cli]\ncore = "{__version__}"\n'),
             "subfolder": _folder(folder / "repo" / "src" / "pkg"),
-            "extension": _repository(folder / "acme", '[cli]\nextension = "acme"\n'),
+            "extension": _repository(folder / "acme", ""),
             "older pin": _repository(folder / "old", f'[cli]\ncore = "{OLD_CORE}"\n'),
             "umbrella": _folder(folder / "code"),
         }
         _ = _folder(self.places["umbrella"] / "tools" / ".git")
-        _install_extension(site)
+        _ = (self.places["extension"] / "pyproject.toml").write_text(ACME_PROJECT, encoding="utf-8")
+        _ = _folder(site)
+        _ = (site / "acme_ext.py").write_text(EXTENSION_MODULE, encoding="utf-8")
         self.env = {
             **os.environ,
             "PATH": os.pathsep.join((str(scripts), os.environ["PATH"])),
@@ -138,16 +147,6 @@ def _repository(path: Path, config: str) -> Path:
     return path
 
 
-def _install_extension(site: Path) -> None:
-    """Make the ``acme`` extension importable from a folder, with its entry point."""
-    dist_info = _folder(site / "acme_ext-1.0.dist-info")
-    _ = (site / "acme_ext.py").write_text(EXTENSION_MODULE, encoding="utf-8")
-    _ = (dist_info / "METADATA").write_text("Metadata-Version: 2.1\nName: acme-ext\nVersion: 1.0\n")
-    _ = (dist_info / "entry_points.txt").write_text(
-        "[graftkit.extensions]\nacme = acme_ext:EXTENSION\n"
-    )
-
-
 @pytest.fixture
 def world(tmp_path: Path, scripts: Path) -> World:
     return World(tmp_path, scripts)
@@ -170,6 +169,7 @@ SCENARIOS = [
     ("subfolder", ("org", "clone", "--into", "."), 1, NESTED),
     ("extension", ("hello",), 0, "hello from acme"),
     ("extension", ("--version",), 0, f"graftkit {__version__}"),
+    ("extension", ("describe", "--json"), 0, '"extension": "acme"'),
     ("older pin", ("--version",), 0, f"graftkit {OLD_CORE}"),
     ("older pin", ("org", "repos"), 2, f"pins graftkit {OLD_CORE}, older than"),
     ("umbrella", ("org", "clone", "--into", "."), 0, "Cloned site"),

@@ -17,11 +17,10 @@ from packaging.version import Version
 
 from graftkit import __version__
 from graftkit._core.app import build_app
-from graftkit._core.config import CliConfig, load_config
 from graftkit._core.context import Context
 from graftkit._core.identity import CLI_NAME, CONFIG_FILE, env_var
 from graftkit._core.process import UV_INSTALL
-from graftkit._core.root import ROOT_ENV, locate
+from graftkit._core.root import ROOT_ENV, Repo, locate
 
 DELEGATED_ENV = env_var("DELEGATED")
 _USAGE_ERROR = 2  # argparse's exit code, e.g. for a command or option it does not know
@@ -39,10 +38,10 @@ def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int
         if root is not None and not os.environ.get(DELEGATED_ENV):
             delegated = _delegation(root, args)
             if delegated is not None:
-                command, cli = delegated
+                command, repo = delegated
                 env = {**os.environ, DELEGATED_ENV: "1", ROOT_ENV: str(root)}
                 code = (runner or run_delegated)(command, env)
-                hint = _older_pin_hint(root, cli) if code == _USAGE_ERROR else None
+                hint = _older_pin_hint(repo) if code == _USAGE_ERROR else None
                 if hint is not None:
                     console.info(hint)
                 return code
@@ -71,13 +70,13 @@ def _pop_root(args: list[str]) -> tuple[Path | None, list[str]]:
 
 
 # A root whose configuration does not load runs here, so ``doctor`` can report it.
-def _delegation(root: Path, args: Sequence[str]) -> tuple[list[str], CliConfig] | None:
-    """Return the command that runs the root's pinned core and the pin, or None to run here."""
+def _delegation(root: Path, args: Sequence[str]) -> tuple[list[str], Repo] | None:
+    """Return the command that runs the root's pinned core and the root, or None to run here."""
     try:
-        config = load_config(root)
+        repo = Repo.load(root)
     except CliError:
         return None
-    command = _pinned_command(config.cli, root)
+    command = _pinned_command(repo)
     if command is None:
         return None
     # The path found is the one run: on Windows a bare name would not find a ``.cmd`` shim.
@@ -86,28 +85,31 @@ def _delegation(root: Path, args: Sequence[str]) -> tuple[list[str], CliConfig] 
         raise CliError(
             f"{root} pins its graftkit version, which runs through `{command[0]}`. {UV_INSTALL}"
         )
-    return [program, *command[1:], *args], config.cli
+    return [program, *command[1:], *args], repo
 
 
-def _older_pin_hint(root: Path, cli: CliConfig) -> str | None:
+def _older_pin_hint(repo: Repo) -> str | None:
     """Return how to move a core pin older than this version, which may lack a newer command."""
-    if cli.core is None or Version(cli.core) >= Version(__version__):
+    core = repo.config.cli.core
+    if core is None or Version(core) >= Version(__version__):
         return None
     return (
-        f"{root} pins graftkit {cli.core}, older than the {__version__} installed here. If the "
+        f"{repo.root} pins graftkit {core}, older than the {__version__} installed here. If the "
         f'command or option is newer, move the pin: [cli] core = "{__version__}" in {CONFIG_FILE}.'
     )
 
 
-def _pinned_command(cli: CliConfig, root: Path) -> list[str] | None:
+# A root with neither runs here, where the context reports the missing pin.
+def _pinned_command(repo: Repo) -> list[str] | None:
     """Return the launch command for a root's pin, or None when this process satisfies it."""
-    if cli.extension is not None:
-        if _in_environment(root):
+    if repo.extension is not None:
+        if _in_environment(repo.root):
             return None
-        return ["uv", "run", "--project", str(root), "--frozen", CLI_NAME]
-    if cli.core == __version__:
+        return ["uv", "run", "--project", str(repo.root), "--frozen", CLI_NAME]
+    core = repo.config.cli.core
+    if core is None or core == __version__:
         return None
-    return ["uvx", "--from", f"{CLI_NAME}=={cli.core}", CLI_NAME]
+    return ["uvx", "--from", f"{CLI_NAME}=={core}", CLI_NAME]
 
 
 # uv resolves a relative UV_PROJECT_ENVIRONMENT against the project root.

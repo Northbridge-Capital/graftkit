@@ -12,6 +12,7 @@ from graftkit._core.git import Git, GitCLI
 from graftkit._core.github import Fetcher, GitHubCLI
 from graftkit._core.identity import CONFIG_FILE
 from graftkit._core.models import FrozenModel
+from graftkit._core.project import ENTRY_POINT_GROUP, PROJECT_FILE
 from graftkit._core.root import Repo
 from graftkit._core.settings import Settings, load_settings
 
@@ -55,16 +56,25 @@ class Context(FrozenModel):
         except CliError as error:
             return base.replaced(problems=(str(error),))
         found = base.replaced(root=repo.root, repo=repo)
-        spec = repo.config.cli.extension
         try:
             if extension is None:
-                if spec is None:
-                    return found
-                extension = load_extension(spec)
+                if repo.extension is None:
+                    return (
+                        found
+                        if repo.config.cli.core is not None
+                        else found.replaced(problems=(_no_core(repo.root),))
+                    )
+                extension = load_extension(repo.extension)
             commands = extension_commands(extension, repo)
         except CliError as error:
             return found.replaced(problems=(str(error),))
         return found.replaced(extension=extension, commands=commands)
+
+    @property
+    def extension_name(self) -> str:
+        """The name shown for the extension: the declaring project's, else ``extension``."""
+        declared = self.repo.extension if self.repo is not None else None
+        return declared.project if declared is not None else "extension"
 
     # Read when a command needs them, so an invalid setting fails that command, once.
     @property
@@ -79,3 +89,11 @@ class Context(FrozenModel):
         if self.root is None:
             raise CliError(f"Run this inside a repository with a {CONFIG_FILE}.")
         raise CliError(" ".join(self.problems))
+
+
+def _no_core(root: Path) -> str:
+    """Say that a root runs no pinned core, and the two ways to give it one."""
+    return (
+        f'{root / CONFIG_FILE} pins no core: set [cli] core = "<version>", or declare an '
+        f'extension in {PROJECT_FILE} under [project.entry-points."{ENTRY_POINT_GROUP}"].'
+    )

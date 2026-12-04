@@ -6,8 +6,8 @@
 graftkit <args>                         launcher.main
   -> locate the root: --root, GRAFTKIT_ROOT, or the nearest graftkit.toml going up
   -> delegate to the version the root pins, unless this process already is it
-       [cli] core = "X.Y.Z"   -> uvx --from graftkit==X.Y.Z graftkit <args>
-       [cli] extension = "n"  -> uv run --project <root> --frozen graftkit <args>
+       pyproject.toml declares an extension -> uv run --project <root> --frozen graftkit <args>
+       [cli] core = "X.Y.Z"                 -> uvx --from graftkit==X.Y.Z graftkit <args>
        (GRAFTKIT_DELEGATED marks the child, so it never delegates again)
   -> run_here: Context.load(root)        the root, its settings, its extension, or why not
        -> build_app: the core commands, then the extension's
@@ -53,7 +53,8 @@ github         GitHub through gh: releases, archives, an organisation's reposito
 git            checkouts through git and gh: clones, fast-forwards, pull requests
 readme         the README's For agents section, which the map shows
 process        the one way git, gh and uv run, failing with the command, its message and a hint
-extension      loading extensions from entry points; Extension.from_package
+extension      loading the declared extension; Extension.from_package
+project        the extension a root's pyproject.toml declares, read without importing
 tomlfile       reading TOML files, and editing them in place with comments kept
 config, settings, root, identity, patterns, models, errors
                graftkit.toml, the settings layers, the root, the names, the formats, the
@@ -84,9 +85,13 @@ testing/       public test helpers and the pytest plugin
   view of the repository it runs in; `Repository` is a repository on GitHub, which the `org`
   commands list. `Repo` stays, because it is public API and renaming it would break every
   extension.
-- **Extensions are entry points** in the `graftkit.extensions` group, loaded inside the
-  repository's own environment. An extension pins the core like any other dependency, in its
-  `uv.lock`, so a repository's commands and its core move together.
+- **Extensions are entry points** in the `graftkit.extensions` group of the root's own
+  `pyproject.toml`, loaded inside the repository's own environment. An extension has no name of
+  its own: the declaration is the single source, the project's name is shown, and graftkit
+  imports the declared object rather than searching installed distributions, so another
+  package's extension never stands in. An extension pins the core like any other dependency, in
+  its `uv.lock`, so a repository's commands and its core move together; `[cli] core` is refused
+  next to it.
 - **One mechanical standard for every command**, the core's included (`conformance`). A
   repository's CLI reads like every other one, and agents can rely on the shape.
 - **The agent policy is declared on each command** as a `graftkit.agent` annotation, which

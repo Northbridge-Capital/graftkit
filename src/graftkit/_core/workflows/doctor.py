@@ -78,14 +78,13 @@ def _root_checks(context: Context) -> list[Check]:
     if context.repo is None:
         return [*checks, Check(name=CONFIG_FILE, result="failed", detail=problems)]
     checks.append(Check(name=CONFIG_FILE, result="ok", detail="valid"))
-    spec = context.repo.config.cli.extension
-    if spec is None:
-        core = context.repo.config.cli.core
-        checks.append(Check(name="extension", result="ok", detail=f"none (core {core})"))
-        return checks
     if context.extension is None:
+        core = context.repo.config.cli.core
+        if not context.problems and core is not None:
+            checks.append(Check(name="extension", result="ok", detail=f"none (core {core})"))
+            return checks
         return [*checks, Check(name="extension", result="failed", detail=problems)]
-    detail = f"{context.extension.name}, {len(context.commands)} command(s)"
+    detail = f"{context.extension_name}, {len(context.commands)} command(s)"
     checks.append(Check(name="extension", result="ok", detail=detail))
     violations = check_extension(context.extension, context.repo)
     detail = "; ".join(violations) if violations else "follows the command standard"

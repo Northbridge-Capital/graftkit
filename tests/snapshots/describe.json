@@ -310,8 +310,8 @@
         "help": "Scaffold an extension with one example command and its tests.",
         "examples": [
           {
-            "command": "graftkit extension new --yes --name billing-tools --package billing_tools",
-            "says": "Scaffold the extension billing-tools in the package billing_tools."
+            "command": "graftkit extension new --yes --package billing_tools",
+            "says": "Scaffold the extension in the package billing_tools."
           }
         ],
         "how_to_answer": {
@@ -347,30 +347,6 @@
           "examples: command lines that run the command, each checked against its flags."
         ],
         "questions": [
-          {
-            "flag": "--name",
-            "key": "name",
-            "section": "extension",
-            "kind": "text",
-            "prompt": "Extension name",
-            "help": "Lowercase words joined by hyphens, usually the repository's.",
-            "choices": [],
-            "choices_from": null,
-            "flag_choices_from": null,
-            "items_from": null,
-            "labels": {},
-            "default": null,
-            "default_from": null,
-            "required": false,
-            "validator": "_valid_name",
-            "metavar": null,
-            "prompted": true,
-            "custom": null,
-            "suggestions_from": null,
-            "group": null,
-            "when_all": [],
-            "when_any": []
-          },
           {
             "flag": "--package",
             "key": "package",

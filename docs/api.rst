@@ -11,9 +11,10 @@ fails if a name in ``graftkit.__all__`` or ``graftkit.testing.__all__`` is missi
 Extensions
 ----------
 
-A repository adds commands with an ``Extension``, exposed as an entry point in the
-``graftkit.extensions`` group (``<name> = "<package>.graftkit:EXTENSION"``) and named by
-``[cli] extension = "<name>"`` in its ``graftkit.toml``.
+A repository adds commands with an ``Extension``, declared as the one entry point in the
+``graftkit.extensions`` group of its own ``pyproject.toml``
+(``<project> = "<package>.graftkit:EXTENSION"``). The extension has no name; graftkit shows the
+project's.
 
 .. autosummary::
    :toctree: generated/

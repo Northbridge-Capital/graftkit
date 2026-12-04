@@ -1,6 +1,6 @@
 """The extension workflow: scaffold a repository's extension in the standard shape.
 
-The templates are ``string.Template`` texts with ``$name``, ``$package`` and ``$cli``.
+The templates are ``string.Template`` texts with ``$package`` and ``$cli``.
 """
 
 from __future__ import annotations
@@ -15,32 +15,22 @@ from cli_interview_kit import CliError
 from tomlkit import TOMLDocument
 
 from graftkit import __version__
-from graftkit._core import patterns
-from graftkit._core.extension import ENTRY_POINT_GROUP
 from graftkit._core.identity import CLI_NAME, CONFIG_FILE
+from graftkit._core.project import ENTRY_POINT_GROUP, PROJECT_FILE
 from graftkit._core.tomlfile import child_table, edit_toml, names, read_toml, set_names
 
-NAME = re.compile(patterns.NAME)
 PACKAGE = re.compile(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$")
 _SUFFIX = ".tmpl"
 _CLI_PART = "_cli_"
 
 
-def default_name(root: Path | None) -> str | None:
-    """Return the repository folder's name, if it is a valid extension name."""
-    if root is None:
-        return None
-    name = re.sub(r"[^a-z0-9]+", "-", root.name.lower()).strip("-")
-    return name if NAME.fullmatch(name) else None
-
-
 def default_package(root: Path | None) -> str | None:
     """Return the import name of the root's own project, if its package folder exists."""
-    if root is None or not (root / "pyproject.toml").is_file():
+    if root is None or not (root / PROJECT_FILE).is_file():
         return None
     # Only a default: a project file that does not read leaves the question without one.
     try:
-        project = read_toml(root / "pyproject.toml")
+        project = read_toml(root / PROJECT_FILE)
     except CliError:
         return None
     name = str(project.get("project", {}).get("name", "")).replace("-", "_").replace(".", "_")
@@ -56,20 +46,23 @@ def package_dir(root: Path, package: str) -> Path | None:
     return None
 
 
-def scaffold(root: Path, name: str, package: str) -> list[Path]:
-    """Write an extension in the standard shape and register it."""
-    pyproject = root / "pyproject.toml"
+def scaffold(root: Path, package: str) -> list[Path]:
+    """Write an extension in the standard shape and declare it in the root's project."""
+    pyproject = root / PROJECT_FILE
     if not pyproject.is_file():
-        raise CliError("An extension lives in the repository's Python project; add pyproject.toml.")
+        raise CliError(
+            f"An extension lives in the repository's Python project; add {PROJECT_FILE}."
+        )
     project_table = read_toml(pyproject).get("project")
-    if not isinstance(project_table, dict):
-        raise CliError("pyproject.toml has no [project] table; the extension registers there.")
+    name = project_table.get("name") if isinstance(project_table, dict) else None
+    if not isinstance(name, str) or not name:
+        raise CliError(f"{PROJECT_FILE} has no [project] name; the extension is declared there.")
     folder = package_dir(root, package)
     if folder is None:
         raise CliError(f"Package `{package}` not found under src/ or the root.")
     targets = {"package": folder, "tests": root / "tests"}
     rendered = {
-        targets[top] / rest: Template(text).substitute(name=name, package=package, cli=CLI_NAME)
+        targets[top] / rest: Template(text).substitute(package=package, cli=CLI_NAME)
         for top, rest, text in _templates()
     }
     if existing := sorted(path for path in rendered if path.exists()):
@@ -79,7 +72,7 @@ def scaffold(root: Path, name: str, package: str) -> list[Path]:
         path.parent.mkdir(parents=True, exist_ok=True)
         _ = path.write_text(text, encoding="utf-8")
     _register(pyproject, name, f"{package}.{CLI_NAME}:EXTENSION")
-    _point_root_at(root / CONFIG_FILE, name)
+    _unpin_core(root / CONFIG_FILE)
     return sorted(path.relative_to(root) for path in rendered)
 
 
@@ -105,7 +98,7 @@ def _templates() -> list[tuple[str, Path, str]]:
 
 
 def _register(pyproject: Path, name: str, target: str) -> None:
-    """Add the entry point, and this core's minor series as a dev dependency, to pyproject.toml."""
+    """Add the entry point, named after the project, and this core as a dev dependency."""
 
     def change(document: TOMLDocument) -> None:
         """Register the entry point and add the dev dependency once."""
@@ -119,14 +112,16 @@ def _register(pyproject: Path, name: str, target: str) -> None:
     edit_toml(pyproject, change)
 
 
-def _point_root_at(config: Path, name: str) -> None:
-    """Set ``[cli] extension`` in graftkit.toml, replacing a ``core`` pin."""
+def _unpin_core(config: Path) -> None:
+    """Remove ``[cli] core`` from graftkit.toml: an extension's core is its own dependency."""
 
     def change(document: TOMLDocument) -> None:
-        """Drop the core pin and name the extension."""
-        cli = child_table(document, "cli")
-        if "core" in cli:
-            del cli["core"]
-        cli["extension"] = name
+        """Drop the core pin, and the ``[cli]`` table once it is empty."""
+        cli = document.get("cli")
+        if cli is None:
+            return
+        cli.pop("core", None)
+        if not cli:
+            del document["cli"]
 
     edit_toml(config, change)
