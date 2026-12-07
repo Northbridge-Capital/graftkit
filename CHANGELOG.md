@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-07
+
 ### Changed
 
 - The generated `graftkit` skill's description says what it covers, in the third person, and
