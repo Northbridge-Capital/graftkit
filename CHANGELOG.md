@@ -7,6 +7,19 @@ version).
 
 ## [Unreleased]
 
+### Changed
+
+- The generated `graftkit` skill's description says what it covers, in the third person, and
+  names the root's top-level commands, so agents load it for tasks that mention them. Its body
+  defines "root" once.
+
+### Added
+
+- `skills validate` applies Anthropic's skill limits as well as the specification: a name with a
+  reserved word (`anthropic`, `claude`) or a name or description with an XML tag is an error; a
+  body over 500 lines, and a `references/`, `scripts/` or `assets/` file named in the body but
+  missing, are warnings.
+
 ## [0.5.2] - 2026-12-04
 
 ### Changed
