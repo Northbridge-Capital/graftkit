@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "graftkit"
-version = "0.5.2"
+version = "0.5.3"
 description = "Root-aware CLI framework and agent-skill distribution: one core, each repository grafts on its own commands and skills, for every coding-agent harness."
 readme = "README.md"
 requires-python = ">=3.11"
