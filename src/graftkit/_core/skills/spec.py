@@ -1,4 +1,4 @@
-"""Checking a skill folder against the Agent Skills specification (agentskills.io).
+"""Checking a skill folder against the Agent Skills specification and Anthropic's skill limits.
 
 Errors break the specification or the skill's portability; warnings are allowed but worth a
 look, such as frontmatter fields only some harnesses understand.
@@ -22,6 +22,8 @@ NAME_PATTERN = re.compile(NAME)
 NAME_MAX = 64
 DESCRIPTION_MAX = 1024
 COMPATIBILITY_MAX = 500
+BODY_MAX_LINES = 500
+RESERVED_WORDS = ("anthropic", "claude")
 SPEC_FIELDS = frozenset(
     {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 )
@@ -31,6 +33,11 @@ _LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 _NOT_PROSE = re.compile(r"<!--.*?-->|^(```|~~~).*?^\1|`[^`\n]*`", re.DOTALL | re.MULTILINE)
 """HTML comments, fenced code blocks and inline code: links there are examples, not links."""
+_NOT_TEXT = re.compile(r"<!--.*?-->|^(```|~~~).*?^\1", re.DOTALL | re.MULTILINE)
+"""HTML comments and fenced code blocks: paths there are examples."""
+_XML_TAG = re.compile(r"<[^<>\s][^<>]*>")
+_REFERENCED = re.compile(r"`((?:references|scripts|assets)/[^`\s<>*]+)`")
+"""A file of the skill's standard folders, named in inline code rather than linked."""
 
 
 Report = Callable[[str], None]
@@ -89,7 +96,13 @@ def check_skill(folder: Path) -> list[Finding]:
     body = match.group(2)
     if not body.strip():
         warning("The body after the frontmatter is empty.")
+    elif (lines := len(body.splitlines())) > BODY_MAX_LINES:
+        warning(
+            f"The body has {lines} lines; keep it under {BODY_MAX_LINES} and move detail into "
+            "linked files."
+        )
     _check_links(folder, body, error, warning)
+    _check_referenced(folder, body, warning)
     findings.sort(key=lambda finding: finding.level != "error")
     return findings
 
@@ -111,11 +124,16 @@ def _check_fields(
         )
     elif name != skill:
         error(f"`name` `{name}` must match the folder name `{skill}`.")
+    elif reserved := [word for word in RESERVED_WORDS if word in name]:
+        error(f"`name` `{name}` must not contain the reserved word `{reserved[0]}`.")
     description = frontmatter.get("description")
     if not isinstance(description, str) or not description.strip():
         error("`description` is required.")
     elif len(description) > DESCRIPTION_MAX:
         error(f"`description` has {len(description)} characters; the limit is {DESCRIPTION_MAX}.")
+    for field, value in (("name", name), ("description", description)):
+        if isinstance(value, str) and (tag := _XML_TAG.search(value)):
+            error(f"`{field}` must not contain XML tags such as `{tag.group()}`.")
     for field in ("license", "allowed-tools"):
         if field in frontmatter and not isinstance(frontmatter[field], str):
             error(f"`{field}` must be a string.")
@@ -159,3 +177,10 @@ def _check_links(folder: Path, body: str, error: Report, warning: Report) -> Non
                 error(f"Link to `{target}` does not resolve to a file in skill `{sibling}`.")
         else:
             error(f"Link to `{target}` points outside the skills folder.")
+
+
+def _check_referenced(folder: Path, body: str, warning: Report) -> None:
+    """Warn about files of the skill's standard folders named in inline code but missing."""
+    for target in sorted(set(_REFERENCED.findall(_NOT_TEXT.sub("", body)))):
+        if not (folder / PurePosixPath(target)).exists():
+            warning(f"`{target}` is named in the body but is not in the skill.")

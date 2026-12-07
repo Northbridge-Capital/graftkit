@@ -124,6 +124,8 @@ testing/       public test helpers and the pytest plugin
   repository adds; an agent runs `<command> --describe` for the one it needs. Examples are
   declared on the command and checked against its flags when the app is built, so they are
   never wrong. (Anthropic's MCP-CLI experiment takes the same shape for MCP tools.)
+  Its description names the root's top-level commands, so an agent loads it for a task that
+  mentions one.
 - **GitHub only through the GitHub CLI.** graftkit never handles a token; authentication is
   whatever `gh auth login` (or `GH_TOKEN` in CI) set up.
 - **Each repository carries its own small CI workflow** (`graftkit init`). All logic lives in

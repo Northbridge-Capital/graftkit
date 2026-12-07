@@ -5,7 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+import yaml
+
 from graftkit._core.skills.generate import SkillCommand, generated_skill, skill_commands
+from graftkit._core.skills.spec import DESCRIPTION_MAX
 from graftkit._core.workflows.describe import CommandEntry, Description
 from graftkit.testing import run
 
@@ -66,3 +69,32 @@ def test_a_synced_skill_lists_every_command_of_the_root(
 def test_text_that_is_not_a_command_row_is_skipped() -> None:
     header = "| Command | What it does | Agent | Asks questions |"
     assert skill_commands(f"# A skill\n\n{header}\n|---|---|---|---|\n") == ()
+
+
+def _description(commands: tuple[CommandEntry, ...]) -> str:
+    document = Description(root=None, extension=None, problems=(), commands=commands)
+    text = generated_skill(document)["SKILL.md"].decode()
+    frontmatter = yaml.safe_load(text.split("---")[1])
+    assert isinstance(frontmatter, dict)
+    description = frontmatter["description"]
+    assert isinstance(description, str)
+    return description
+
+
+def test_the_description_names_the_commands_sorted() -> None:
+    description = _description(
+        (
+            _entry("graftkit skills sync", "S."),
+            _entry("graftkit build", "B."),
+            _entry("graftkit skills add", "A."),
+        )
+    )
+    assert description.startswith("Lists this repository's `graftkit` commands")
+    assert description.endswith("one of its commands: build, skills.")
+
+
+def test_the_description_stays_within_the_limit() -> None:
+    names = tuple(_entry(f"graftkit {'x' * 30}{i:03}", "H.") for i in range(60))
+    description = _description(names)
+    assert len(description) <= DESCRIPTION_MAX
+    assert description.endswith(", and others.")

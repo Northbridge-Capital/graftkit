@@ -92,6 +92,8 @@ def test_missing_sibling_is_a_warning(tmp_path: Path) -> None:
         ("---\nname: s\ndescription: d\n---\n[x](../../outside.md)\n", "points outside"),
         ("---\nname: s\ndescription: d\n---\n[x](../)\n", "points outside"),
         ("---\nname: s\ndescription: d\n---\n[x](../t/none.md)\n", "in skill `t`"),
+        ("---\nname: claude-s\ndescription: d\n---\nbody\n", "the folder name"),
+        ("---\nname: s\ndescription: Edit <provider>/x.\n---\nbody\n", "`<provider>`"),
     ],
 )
 def test_errors(tmp_path: Path, text: str, expected: str) -> None:
@@ -135,3 +137,39 @@ def test_not_utf8(tmp_path: Path) -> None:
     (tmp_path / "s").mkdir()
     _ = (tmp_path / "s" / "SKILL.md").write_bytes(b"\xff\xfe\x00")
     assert "cannot be read as UTF-8" in _messages(tmp_path / "s")[0][1]
+
+
+def test_a_reserved_word_in_the_name_is_an_error(tmp_path: Path) -> None:
+    folder = _skill(tmp_path, "claude-tips", "---\nname: claude-tips\ndescription: d\n---\nb\n")
+    assert _messages(folder) == [
+        ("error", "`name` `claude-tips` must not contain the reserved word `claude`.")
+    ]
+
+
+def test_a_long_body_is_a_warning(tmp_path: Path) -> None:
+    body = "line\n" * 501
+    folder = _skill(tmp_path, "s", f"---\nname: s\ndescription: d\n---\n{body}")
+    assert _messages(folder) == [
+        (
+            "warning",
+            "The body has 501 lines; keep it under 500 and move detail into linked files.",
+        )
+    ]
+
+
+def test_a_named_reference_must_exist(tmp_path: Path) -> None:
+    text = """\
+        ---
+        name: s
+        description: d
+        ---
+        Read `references/here.md` and `references/gone.md`, not `workflows/<x>/a.py`.
+
+        ```
+        `scripts/example.py`
+        ```
+        """
+    folder = _skill(tmp_path, "s", text, ("references/here.md",))
+    assert _messages(folder) == [
+        ("warning", "`references/gone.md` is named in the body but is not in the skill.")
+    ]
