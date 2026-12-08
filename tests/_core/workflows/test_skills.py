@@ -32,7 +32,8 @@ def test_sync_generates_a_skill_of_the_root_commands(graftkit_root: Callable[[st
     assert run(root, "skills", "sync", extension=extension).code == 0
     text = (root / GENERATED_SKILL_FILE).read_text()
     assert "| `graftkit deploy` | Deploy the bundle. | hand-off | no |" in text
-    assert "| `graftkit skills sync` |" in text
+    assert "| `graftkit skills sync` |" not in text
+    assert "`graftkit deploy`" in text.split("Hand these to the user")[1].split(".")[0]
     assert not [f for f in check_skill(root / GENERATED_SKILL_FILE.parent) if f.level == "error"]
     lock = json.loads((root / "graftkit.lock").read_text())
     assert list(lock["generated"]) == ["graftkit"]

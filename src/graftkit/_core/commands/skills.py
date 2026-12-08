@@ -248,7 +248,10 @@ def _workflow(context: Context, catalog: Catalog) -> SkillsWorkflow:
     return SkillsWorkflow(
         context.require_repo(),
         context.github,
-        lambda: generated_skill(describe(context, catalog())),
+        lambda: generated_skill(
+            describe(context, catalog()),
+            context.require_repo().config.settings.content_repository,
+        ),
     )
 
 

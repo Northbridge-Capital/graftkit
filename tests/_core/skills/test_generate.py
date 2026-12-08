@@ -1,4 +1,4 @@
-"""The generated skill's command table, written by ``skills sync`` and read back by ``org map``."""
+"""The generated skill from ``skills sync``; ``org map`` reads its own-commands table back."""
 
 from __future__ import annotations
 
@@ -15,10 +15,10 @@ from graftkit.testing import run
 from builders import GENERATED_SKILL_FILE, command_extension, skills_root
 
 
-def _entry(command: str, help: str, *, asks: bool = False) -> CommandEntry:
+def _entry(command: str, help: str, *, asks: bool = False, origin: str = "tools") -> CommandEntry:
     return CommandEntry(
         command=command,
-        origin="core",
+        origin=origin,
         help=help,
         agent="run" if asks else "hand-off",
         asks_questions=asks,
@@ -32,7 +32,7 @@ def test_the_command_table_reads_back_exactly() -> None:
         _entry("graftkit b c", "Plain."),
     )
     document = Description(root=None, extension=None, problems=(), commands=entries)
-    text = generated_skill(document)["SKILL.md"].decode()
+    text = generated_skill(document, None)["SKILL.md"].decode()
     assert skill_commands(text) == (
         SkillCommand(
             command="graftkit a",
@@ -44,7 +44,7 @@ def test_the_command_table_reads_back_exactly() -> None:
     )
 
 
-def test_a_synced_skill_lists_every_command_of_the_root(
+def test_a_synced_skill_lists_only_the_root_s_own_commands(
     graftkit_root: Callable[[str], Path],
 ) -> None:
     root = graftkit_root(skills_root("claude"))
@@ -53,7 +53,9 @@ def test_a_synced_skill_lists_every_command_of_the_root(
     described = run(root, "describe", "--json", extension=extension).out
     read = skill_commands((root / GENERATED_SKILL_FILE).read_text())
     assert [command.command for command in read] == [
-        entry.command for entry in Description.model_validate_json(described).commands
+        entry.command
+        for entry in Description.model_validate_json(described).commands
+        if entry.origin != "core"
     ]
     assert (
         SkillCommand(
@@ -73,7 +75,7 @@ def test_text_that_is_not_a_command_row_is_skipped() -> None:
 
 def _description(commands: tuple[CommandEntry, ...]) -> str:
     document = Description(root=None, extension=None, problems=(), commands=commands)
-    text = generated_skill(document)["SKILL.md"].decode()
+    text = generated_skill(document, None)["SKILL.md"].decode()
     frontmatter = yaml.safe_load(text.split("---")[1])
     assert isinstance(frontmatter, dict)
     description = frontmatter["description"]
@@ -89,7 +91,7 @@ def test_the_description_names_the_commands_sorted() -> None:
             _entry("graftkit skills add", "A."),
         )
     )
-    assert description.startswith("Lists this repository's `graftkit` commands")
+    assert description.startswith("Lists which of this repository's `graftkit` commands")
     assert description.endswith("one of its commands: build, skills.")
 
 
@@ -98,3 +100,31 @@ def test_the_description_stays_within_the_limit() -> None:
     description = _description(names)
     assert len(description) <= DESCRIPTION_MAX
     assert description.endswith(", and others.")
+
+
+def _text(commands: tuple[CommandEntry, ...], content_repository: str | None = None) -> str:
+    document = Description(root=None, extension=None, problems=(), commands=commands)
+    return generated_skill(document, content_repository)["SKILL.md"].decode()
+
+
+def test_the_hand_off_commands_are_listed_and_the_core_s_have_no_table() -> None:
+    text = _text(
+        (
+            _entry("graftkit doctor", "Check.", asks=True, origin="core"),
+            _entry("graftkit skills update", "Update.", origin="core"),
+        )
+    )
+    assert "Hand these to the user instead of running them: `graftkit skills update`." in text
+    assert "own commands" not in text
+    assert skill_commands(text) == ()
+
+
+def test_a_root_whose_commands_an_agent_may_all_run_says_so() -> None:
+    text = _text((_entry("graftkit doctor", "Check.", asks=True, origin="core"),))
+    assert "An agent may run every command here itself" in text
+
+
+def test_shared_skills_point_to_the_root_s_content_repository() -> None:
+    entries = (_entry("graftkit doctor", "Check.", asks=True, origin="core"),)
+    assert "shared skill changes in `acme/skills`" in _text(entries, "acme/skills")
+    assert "shared skill changes in the content repository" in _text(entries)

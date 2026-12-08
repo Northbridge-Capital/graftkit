@@ -7,6 +7,14 @@ version).
 
 ## [Unreleased]
 
+### Changed
+
+- The generated `graftkit` skill is cut to what an agent can't derive: the commands to hand to
+  the user, how to answer a command's questions, which skills may be edited here and where a
+  shared one changes (the root's own `content_repository`), and what to commit after changing
+  skills. Its command table lists only the commands the repository adds; `graftkit describe`
+  lists the rest. Run `graftkit skills sync` to regenerate it.
+
 ## [0.6.0] - 2026-12-08
 
 ### Removed
