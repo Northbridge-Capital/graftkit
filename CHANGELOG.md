@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-08
+
 ### Changed
 
 - The generated `graftkit` skill is cut to what an agent can't derive: the commands to hand to
