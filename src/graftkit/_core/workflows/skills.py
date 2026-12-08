@@ -353,7 +353,7 @@ class SkillsWorkflow:
         self, lock: Lock | None, resolution: Resolution, changes: list[SkillChange]
     ) -> Lock | None:
         """Write planned skill changes and the new lock; return the lock now in force."""
-        apply_install(self.repo.root, lock, resolution, changes)
+        apply_install(self.repo.root, resolution, changes)
         generated = lock.generated if lock else {}
         return save_lock(self.repo.root, resolution.lock.replaced(generated=generated))
 

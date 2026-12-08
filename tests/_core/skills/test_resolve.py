@@ -43,7 +43,6 @@ def test_bundle_with_shared_and_reviewed_vendor_skills() -> None:
     acme = resolution.lock.sources["acme"]
     assert acme.pinned_by == "shared@v1.0.0"
     assert acme.overrides is None
-    assert resolution.licenses == {"acme": {"LICENSE": b"Apache-2.0"}}
     assert set(resolution.lock.sources["shared"].skills) == {"git-commit"}
 
 

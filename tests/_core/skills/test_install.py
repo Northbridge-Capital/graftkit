@@ -28,15 +28,13 @@ def _lock(**skills: dict[str, bytes]) -> Lock:
     return Lock(inputs="x", sources={"shared": source})
 
 
-def _resolution(
-    licenses: dict[str, dict[str, bytes]] | None = None, **skills: dict[str, bytes]
-) -> Resolution:
+def _resolution(**skills: dict[str, bytes]) -> Resolution:
     """Return a resolution wanting ``skills`` from source ``shared``."""
     wanted = {
         name: Wanted(source="shared", files=files, hash=content_hash(files))
         for name, files in skills.items()
     }
-    return Resolution(skills=wanted, licenses=licenses or {}, lock=_lock(**skills))
+    return Resolution(skills=wanted, lock=_lock(**skills))
 
 
 def _write(root: Path, name: str, files: dict[str, bytes]) -> None:
@@ -87,32 +85,13 @@ def test_a_hand_edit_is_replaced_only_with_force(tmp_path: Path) -> None:
     assert [(c.kind, c.name) for c in changes] == [("update", "edited")]
 
 
-def test_apply_writes_the_changes_and_the_licenses(tmp_path: Path) -> None:
+def test_apply_writes_the_changes(tmp_path: Path) -> None:
     _write(tmp_path, "dropped", OLD)
     _write(tmp_path, "local", OLD)
-    old_license = tmp_path / ".agents" / "licenses" / "gone"
-    write_folder(old_license, {"LICENSE": b"old"})
-    lock = Lock(
-        inputs="x",
-        sources={
-            "gone": LockedSource(repository="a/b", tag="v1", commit="c" * 40, skills={}),
-            **_lock(dropped=OLD).sources,
-        },
-    )
-    resolution = _resolution({"vendor": {"LICENSE": b"MIT"}}, added=NEW)
-    apply_install(tmp_path, lock, resolution, plan_install(tmp_path, lock, resolution))
+    lock = _lock(dropped=OLD)
+    resolution = _resolution(added=NEW)
+    apply_install(tmp_path, resolution, plan_install(tmp_path, lock, resolution))
     assert read_folder(tmp_path / SKILLS / "added") == NEW
     assert not (tmp_path / SKILLS / "dropped").exists()
     assert read_folder(tmp_path / SKILLS / "local") == OLD
-    assert not old_license.exists()
-    assert read_folder(tmp_path / ".agents" / "licenses" / "vendor") == {"LICENSE": b"MIT"}
-
-
-def test_apply_removes_an_empty_licenses_folder(tmp_path: Path) -> None:
-    lock = Lock(
-        inputs="x",
-        sources={"gone": LockedSource(repository="a/b", tag="v1", commit="c" * 40, skills={})},
-    )
-    write_folder(tmp_path / ".agents" / "licenses" / "gone", {"LICENSE": b"old"})
-    apply_install(tmp_path, lock, _resolution(), [])
     assert not (tmp_path / ".agents" / "licenses").exists()
