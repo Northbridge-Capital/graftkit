@@ -7,6 +7,8 @@ version).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
 ### Removed
 
 - **Breaking:** `skills sync` no longer copies a vendor's top-level licence files into
