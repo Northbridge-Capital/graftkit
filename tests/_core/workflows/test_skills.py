@@ -243,7 +243,6 @@ def test_sync_installs_locks_links_and_then_checks_offline(
     assert result.code == 0
     assert _installed(root) == ["alpha", "git-commit", "graftkit"]
     assert (root / ".claude/skills/alpha").is_symlink()
-    assert (root / ".agents/licenses/acme/LICENSE").read_bytes() == b"Apache-2.0"
     lock = json.loads((root / "graftkit.lock").read_text())
     assert lock["sources"]["acme"]["pinned_by"] == "shared@v1.0.0"
     assert "installed alpha (acme)" in result.err
@@ -256,6 +255,16 @@ def test_sync_installs_locks_links_and_then_checks_offline(
     out = result.out
     assert "acme" in out
     assert "v1.0.0" in out
+
+
+def test_a_vendors_top_level_licence_is_not_copied(
+    cli: Cli, graftkit_root: Callable[[str], Path]
+) -> None:
+    root = graftkit_root(BASE + SHARED)
+    assert cli.run(root, "skills", "sync").code == 0
+    assert "alpha" in _installed(root)
+    assert not (root / ".agents/licenses").exists()
+    assert not any(path.name == "LICENSE" for path in (root / ".agents").rglob("*"))
 
 
 def test_drift_is_caught_and_only_force_replaces_edits(
@@ -361,7 +370,6 @@ def test_add_remove_and_local_skills_survive(
     assert _installed(root) == ["graftkit", "mine"]
     lock = json.loads((root / "graftkit.lock").read_text())
     assert (lock["sources"], list(lock["generated"])) == ({}, ["graftkit"])
-    assert not (root / ".agents/licenses").exists()
 
 
 def test_add_and_remove_errors(cli: Cli, graftkit_root: Callable[[str], Path]) -> None:

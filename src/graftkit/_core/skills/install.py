@@ -15,7 +15,7 @@ from graftkit._core.models import FrozenModel
 from graftkit._core.skills.content import content_hash, read_folder, remove_folder, write_folder
 from graftkit._core.skills.harness import CANONICAL_DIR
 from graftkit._core.skills.lock import Lock
-from graftkit._core.skills.resolve import LICENSES_DIR, Resolution
+from graftkit._core.skills.resolve import Resolution
 
 DriftState = Literal["missing", "modified"]
 """How a managed skill differs from its lock entry."""
@@ -90,23 +90,11 @@ def plan_install(
     return sorted(changes, key=lambda change: change.name)
 
 
-def apply_install(
-    root: Path, lock: Lock | None, resolution: Resolution, changes: list[SkillChange]
-) -> None:
-    """Write the planned changes and the vendors' license_files files."""
+def apply_install(root: Path, resolution: Resolution, changes: list[SkillChange]) -> None:
+    """Write the planned changes."""
     for change in changes:
         folder = root / CANONICAL_DIR / change.name
         if change.kind == "remove":
             remove_folder(folder)
         else:
             write_folder(folder, resolution.skills[change.name].files)
-    previous: set[str] = set(lock.sources) if lock else set()
-    for vendor in sorted(previous - set(resolution.licenses)):
-        remove_folder(root / LICENSES_DIR / vendor)
-    for vendor, files in sorted(resolution.licenses.items()):
-        folder = root / LICENSES_DIR / vendor
-        if read_folder(folder) != files:
-            write_folder(folder, files)
-    licenses = root / LICENSES_DIR
-    if licenses.is_dir() and not any(licenses.iterdir()):
-        licenses.rmdir()

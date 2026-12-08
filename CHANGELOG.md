@@ -7,6 +7,13 @@ version).
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** `skills sync` no longer copies a vendor's top-level licence files into
+  `.agents/licenses/`. Only a vendor's skill folders are installed; a licence file inside a
+  skill's folder still comes with the skill. Migration: delete `.agents/licenses/` from the root
+  and commit; `graftkit` no longer manages it.
+
 ## [0.5.3] - 2026-12-07
 
 ### Changed
