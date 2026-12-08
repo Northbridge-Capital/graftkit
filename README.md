@@ -23,8 +23,8 @@ Copilot, Cursor, opencode, pi, or your own harness).
   interview, from flags, or from an agent: `<command> --describe` prints one command's
   examples, options and questions as JSON, `graftkit describe --json` lists every command in
   the repository, and each command says whether an agent may run it itself or must hand it to
-  the user. `skills sync` writes the commands into a generated `graftkit` skill, one line
-  each, so agents know them without being told and read the details only when they need them.
+  the user. `skills sync` writes a short generated `graftkit` skill: the commands to hand to the
+  user and the ones the repository adds, so agents read the details only when they need them.
 
 > **Status:** alpha (`0.x`). The public API is listed in the
 > [API reference](https://northbridge-capital.github.io/graftkit/api.html); a breaking change

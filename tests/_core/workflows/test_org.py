@@ -92,7 +92,9 @@ def _published_root(github: FakeGitHub) -> str:
     )
     doctor = deploy.replaced(command="graftkit doctor", origin="core", help="Check.", agent="run")
     commands = (doctor, deploy)
-    skill = generated_skill(Description(root=None, extension=None, problems=(), commands=commands))
+    skill = generated_skill(
+        Description(root=None, extension=None, problems=(), commands=commands), None
+    )
     return github.publish(
         "acme/tools",
         "v1",

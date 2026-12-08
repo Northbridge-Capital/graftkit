@@ -24,7 +24,8 @@ commands are that repository's. So an agent (Claude Code, Codex, pi, your own ha
 in the repository it changes, and reaches the others through graftkit:
 
 - **Start in the repository you change.** The agent then loads exactly its skills, and its
-  generated `graftkit` skill lists exactly its commands.
+  generated `graftkit` skill names the commands to hand to the user and lists the commands the
+  repository adds.
 - **Find other repositories with `graftkit org map --json`** (what each provides, and its
   commands) and their code with `graftkit org search`, within what the person can read.
 - **Open another repository only when the task needs its code,** read-only, for example with
