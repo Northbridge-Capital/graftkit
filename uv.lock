@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -314,7 +314,7 @@ wheels = [
 
 [[package]]
 name = "cli-interview-kit"
-version = "0.4.1"
+version = "0.4.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "prompt-toolkit" },
@@ -322,9 +322,9 @@ dependencies = [
     { name = "questionary" },
     { name = "rich" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3e/4d/5851b99636d01e66f16368a83d355ca77bca4f3059255a2863dcf42fab6b/cli_interview_kit-0.4.1.tar.gz", hash = "sha256:6e53eefc15c322a9e2557f20be2df6271519a9790322d5e7e9e717bd5b028165", size = 93151, upload-time = "2026-12-04T06:27:53.075Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d5/13/4f7572e358158b0aca610f2c62df1f04850e87c93092f996d1236269a989/cli_interview_kit-0.4.2.tar.gz", hash = "sha256:278a8b4fe4a99c92a4ca5707c4781a0adcc0e3a2e31749d2f427fbe41f205ae4", size = 93659, upload-time = "2026-12-07T11:51:47.309Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/45/3e/2d81671c342cf7d86217c4de30f54df40b3c4831cf005ad96d9207863fae/cli_interview_kit-0.4.1-py3-none-any.whl", hash = "sha256:7bba79df01d68f892ab88f38bbc4d3fbd44de79a7044db0e4cbaed85b1f99a0b", size = 35784, upload-time = "2026-12-04T06:27:51.799Z" },
+    { url = "https://files.pythonhosted.org/packages/77/d8/672b112563e64add67a6942dadb304c65ecfc70ca862cd1e7937eaf50fbf/cli_interview_kit-0.4.2-py3-none-any.whl", hash = "sha256:05bf7ac99ca79cd6920a0dccf78415636948a5a03dba3574b5bf2377ee56a369", size = 36234, upload-time = "2026-12-07T11:51:46.093Z" },
 ]
 
 [[package]]
